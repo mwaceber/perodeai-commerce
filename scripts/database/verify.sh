@@ -1,0 +1,22 @@
+# !/usr/bin/env bash
+
+set -Eeuo pipefail
+
+ROOT_DIR="$(
+    cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd
+)"
+
+cd "$ROOT_DIR"
+
+echo "Running PerodeAI database security tests....."
+
+sudo docker compose exec -T postgres \
+    psql \
+    -X \
+    -U perodeai_admin \
+    -d perodeai_commerce \
+    --set=ON_ERROR_STOP=1 \
+    --file=- \
+    < tests/security/database/test_foundation.sql
+
+echo "Database Security verification completed."
