@@ -99,3 +99,73 @@ login passwords securely.
 
 - Day 001: Development infrastructure
 - Day 002: Database architecture and access control.
+
+## Multi-tenancy architecture
+
+PerodeAI Commerce uses shared PostgreSQL
+infrastructure with organization-scoped data.
+
+### Organizational entities
+
+- identity.principals
+- tenancy.organizations
+- tenancy.roles
+- tenancy.role_permissions
+- tenancy.memberships
+- tenancy.branches
+- tenancy.branch_assignments
+
+### Security architecture
+
+- Organization-specific memberships
+- Role-based access control
+- Branch-level access restrictions
+- PostgreSQL Row-Level Security
+- Tenant-aware composite foreign keys
+- Transaction-local tenant context
+- Restricted tenant provisioning functions
+
+### Tenant provisioning role
+
+perodeai_tenant_operator is a restricted database
+role responsible for controlled organization
+provisioning and membership lifecycle operations.
+
+It must not be used by the ordinary application
+runtime.
+
+### Day 003 infrastructure migration
+
+Apply once after the Day 002 infrastructure:
+
+    ./scripts/database/migrate_day003.sh
+
+Configure the tenant operator password securely
+after successful migration.
+
+### Database verification
+
+Run the complete foundation and tenancy tests:
+
+    ./scripts/database/verify_tenancy.sh
+
+Test fixtures are rolled back after verification.
+
+### Architectural decisions
+
+See:
+
+    docs/architecture/ADR-001-multi-tenancy.md
+
+### Day 003 development milestone
+
+- Multi-tenant organizational architecture
+- Identity principal registry
+- Organizational roles and permissions
+- Membership lifecycle
+- Branch management
+- Branch access assignments
+- Tenant context
+- Row-Level Security
+- Controlled provisioning
+- Automated tenant isolation testing
