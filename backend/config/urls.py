@@ -1,0 +1,53 @@
+from django.conf import settings
+from django.urls import include, path
+from drf_spectacular.views import (
+    SpectacularAPIView,
+    SpectacularSwaggerView,
+)
+from rest_framework.permissions import AllowAny
+
+api_v1_patterns = [
+    path(
+        "health/",
+        include("apps.health.urls"),
+    ),
+]
+
+if settings.DEBUG:
+    api_v1_patterns += [
+        path(
+            "schema/",
+            SpectacularAPIView.as_view(
+                api_version="v1",
+                authentication_classes=[],
+                permission_classes=[AllowAny],
+            ),
+            name="schema",
+        ),
+        path(
+            "docs/",
+            SpectacularSwaggerView.as_view(
+                url_name="v1:schema",
+                authentication_classes=[],
+                permission_classes=[AllowAny],
+            ),
+            name="docs",
+        ),
+    ]
+
+
+urlpatterns = [
+    path(
+        "api/v1/",
+        include(
+            (api_v1_patterns, "api"),
+            namespace="v1",
+        ),
+    ),
+]
+
+
+handler400 = "apps.core.exceptions.bad_request"
+handler403 = "apps.core.exceptions.permission_denied"
+handler404 = "apps.core.exceptions.not_found"
+handler500 = "apps.core.exceptions.server_error"

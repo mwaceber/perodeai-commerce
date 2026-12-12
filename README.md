@@ -169,3 +169,105 @@ See:
 - Row-Level Security
 - Controlled provisioning
 - Automated tenant isolation testing
+
+
+## Backend architecture
+
+PerodeAI Commerce uses a modular Django backend
+with Django REST Framework and PostgreSQL 16.
+
+### Backend technology
+
+- Python 3.13
+- uv
+- Django 5.2 LTS
+- Django REST Framework
+- Psycopg
+- Gunicorn
+- drf-spectacular
+- Pytest
+- Ruff
+
+### Backend setup
+
+From the backend directory:
+
+    uv python install 3.13
+    uv sync --locked
+
+Create the runtime and migration environment files
+using their respective example files.
+
+Never commit actual environment credentials.
+
+### Database migrations
+
+Apply infrastructure migrations before Django
+migrations.
+
+From the backend directory:
+
+    uv run --locked --env-file .env.migration \
+        python manage.py migrate
+
+### Start the development backend
+
+    uv run --locked --env-file .env.runtime \
+        python manage.py runserver 127.0.0.1:8000
+
+### Operational endpoints
+
+- GET /api/v1/health/live/
+- GET /api/v1/health/ready/
+
+Development documentation:
+
+- /api/v1/schema/
+- /api/v1/docs/
+
+### Backend verification
+
+    uv run --locked ruff check .
+
+    uv run --locked ruff format --check .
+
+    uv run --locked --env-file .env.runtime \
+        python -m pytest
+
+Fixture-dependent integration tests run in the
+disposable GitHub Actions database.
+
+### Identity architecture
+
+Authentication accounts reference the existing
+global principal UUID.
+
+Organizational authorization remains governed
+by the tenancy infrastructure.
+
+Authentication is intentionally disabled until
+the account security lifecycle is implemented.
+
+### Continuous integration
+
+GitHub Actions verifies:
+
+- Locked dependencies.
+- Code quality.
+- Database provisioning.
+- Database security.
+- Django migrations.
+- Unit tests.
+- Integration tests.
+- Tenant isolation.
+- OpenAPI documentation.
+- Known runtime dependency vulnerabilities.
+
+### Architecture documentation
+
+- docs/architecture/ADR-001-multi-tenancy.md
+- docs/architecture/ADR-002-backend-architecture.md
+
+### Development milestone
+
+Day 004: Production backend architecture.

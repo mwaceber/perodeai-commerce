@@ -33,3 +33,13 @@ data/raw/
 
 # Operating System
 .DS_Store
+
+# Backend environment templates
+!backend/.env.runtime.example
+!backend/.env.migration.example
+
+# Generated testing and quality reports
+.ruff_cache/
+htmlcov/
+coverage.xml
+.coverage.*
