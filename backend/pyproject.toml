@@ -10,6 +10,7 @@ dependencies = [
     "psycopg[binary]>=3.2,<4",
     "drf-spectacular>=0.28,<0.30",
     "gunicorn>=23,<27",
+    "argon2-cffi>=25.1.0",
 ]
 
 [dependency-groups]
@@ -19,6 +20,7 @@ dev = [
 
 [tool.uv]
 package = false
+link-mode = "copy"
 
 [tool.ruff]
 target-version = "py313"

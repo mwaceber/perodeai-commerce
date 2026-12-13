@@ -28,11 +28,11 @@ sudo docker compose up -d --wait
 
 echo "Applying Day 002 infrastructure..."
 
-./scripts/database/bootstrap.sh
+bash ./scripts/database/bootstrap.sh
 
 echo "Applying Day 003 infrastructure..."
 
-./scripts/database/migrate_day003.sh
+bash ./scripts/database/migrate_day003.sh
 
 echo "Configuring disposable database credentials..."
 
@@ -58,6 +58,6 @@ SQL
 
 echo "Running infrastructure security verification..."
 
-./scripts/database/verify_tenancy.sh
+bash ./scripts/database/verify_tenancy.sh
 
 echo "Database provisioning completed."

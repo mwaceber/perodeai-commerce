@@ -10,7 +10,7 @@ cd "$ROOT_DIR"
 
 echo "Running Day 002 regression tests..."
 
-./scripts/database/verify.sh
+bash ./scripts/database/verify.sh
 
 echo "Running Day 003 tenant isolation tests..."
 

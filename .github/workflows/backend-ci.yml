@@ -63,11 +63,11 @@ jobs:
 
       - name: Provision disposable PostgreSQL
         run: |
-          ./scripts/ci/provision_database.sh
+          bash ./scripts/ci/provision_database.sh
 
       - name: Configure backend environments
         run: |
-          ./scripts/ci/configure_backend.sh
+          bash ./scripts/ci/configure_backend.sh
 
       - name: Verify Django configuration
         working-directory: backend
@@ -94,7 +94,7 @@ jobs:
 
       - name: Run database regression tests
         run: |
-          ./scripts/database/verify_tenancy.sh
+          bash ./scripts/database/verify_tenancy.sh
 
       - name: Provision isolated CI tenants
         run: |
