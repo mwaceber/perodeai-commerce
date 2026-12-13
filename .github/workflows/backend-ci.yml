@@ -92,9 +92,9 @@ jobs:
             python manage.py migrate \
             --noinput
 
-      - name: Run database regression tests
+      - name: Run database security regression tests
         run: |
-          bash ./scripts/database/verify_tenancy.sh
+          ./scripts/database/verify_auth.sh
 
       - name: Provision isolated CI tenants
         run: |
@@ -106,11 +106,27 @@ jobs:
             --set=ON_ERROR_STOP=1 \
             --file=- \
             < backend/tests/sql/ci_tenants.sql
+      
+      - name: Provision isolated CI authentication accounts
+        run: |
+          sudo docker compose exec -T postgres \
+            psql \
+            -X \
+            -U perodeai_admin \
+            -d perodeai_commerce \
+            --set=ON_ERROR_STOP=1 \
+            --file=- \
+            < backend/tests/sql/ci_accounts.sql
 
       - name: Execute backend test suite
         working-directory: backend
+
         env:
           CI_TENANT_FIXTURES: "1"
+          CI_AUTH_FIXTURES: "1"
+
+          CI_OPERATOR_PASSWORD: "day004-ci-operator-only"
+
         run: |
           uv run --locked \
             --env-file .env.runtime \

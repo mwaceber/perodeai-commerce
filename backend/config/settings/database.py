@@ -12,7 +12,13 @@ def required_env(name: str) -> str:
     return value
 
 
-def database_config(*, migration: bool = False, production: bool = False) -> dict:
+def database_config(
+    *, migration: bool = False, production: bool = False, operator: bool = False
+) -> dict:
+    if migration and operator:
+        raise ImproperlyConfigured(
+            "Migration and operator authorities are mutually exclusive."
+        )
     sslmode = os.environ.get("DB_SSLMODE", "verify-full" if production else "disable")
     if production and sslmode != "verify-full":
         raise ImproperlyConfigured(
@@ -39,10 +45,19 @@ def database_config(*, migration: bool = False, production: bool = False) -> dic
             "-c lock_timeout=2000 "
             "-c idle_in_transaction_session_timeout=15000 "
         )
+
+    if operator:
+        options["application_name"] = "perodeai-operator"
+        options["options"] = "-c search_path=pg_catalog"
+
     return {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": required_env("DB_NAME"),
-        "USER": ("perodeai_migrator" if migration else "perodeai_app"),
+        "USER": (
+            "perodeai_migrator"
+            if migration
+            else ("perodeai_tenant_operator" if operator else "perodeai_app")
+        ),
         "PASSWORD": required_env("DB_PASSWORD"),
         "HOST": required_env("DB_HOST"),
         "PORT": os.environ.get("DB_PORT", "5432"),

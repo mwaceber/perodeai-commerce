@@ -133,3 +133,22 @@ def server_error(request):
         ),
         status=500,
     )
+
+
+def csrf_failure(request, reason=""):
+    response = JsonResponse(
+        error_payload(
+            status_code=403,
+            request_id=getattr(
+                request,
+                "request_id",
+                None,
+            ),
+            code="csrf_failed",
+        ),
+        status=403,
+    )
+
+    response["Cache-Control"] = "no-store"
+
+    return response

@@ -35,6 +35,23 @@ def database_is_ready() -> bool:
                     AND to_regclass(
                         'platform.django_migrations'
                     ) IS NOT NULL
+
+                    AND to_regclass(
+                        'platform.django_session'
+                    ) IS NOT NULL
+
+                    AND to_regclass(
+                        'identity.auth_tokens'
+                    ) IS NOT NULL
+
+                    AND to_regclass(
+                        'identity.auth_rate_windows'
+                    ) IS NOT NULL
+
+                    AND to_regprocedure(
+                        'identity.auth_lookup(text,uuid)'
+                    ) IS NOT NULL
+
                 """
             )
 

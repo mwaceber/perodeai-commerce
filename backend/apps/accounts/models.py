@@ -1,8 +1,10 @@
+from uuid import uuid4
+
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.db import models
 from django.db.models.functions import Lower
-from uuid import uuid4
 from django.utils.crypto import salted_hmac
+
 from .managers import UserManager
 
 
@@ -37,8 +39,14 @@ class User(AbstractBaseUser):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     objects = UserManager()
-    email_verified_at = models.DateTimeField(null=True,blank=True,)
-    session_version = models.UUIDField(default=uuid4,editable=False,)
+    email_verified_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+    session_version = models.UUIDField(
+        default=uuid4,
+        editable=False,
+    )
     USERNAME_FIELD = "email"
     EMAIL_FIELD = "email"
     REQUIRED_FIELDS = ["principal"]
@@ -62,10 +70,10 @@ class User(AbstractBaseUser):
 
     def _get_session_auth_hash(self, secret=None):
         return salted_hmac(
-        "perodeai.accounts.session.v1",
-        f"{self.password}:{self.session_version}",
-        secret=secret,
-        algorithm="sha256",
+            "perodeai.accounts.session.v1",
+            f"{self.password}:{self.session_version}",
+            secret=secret,
+            algorithm="sha256",
         ).hexdigest()
 
     def __str__(self):

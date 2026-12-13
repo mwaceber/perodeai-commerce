@@ -11,6 +11,14 @@ api_v1_patterns = [
         "health/",
         include("apps.health.urls"),
     ),
+    path(
+        "auth/",
+        include("apps.accounts.urls"),
+    ),
+    path(
+        "organizations/",
+        include("apps.tenancy.urls"),
+    ),
 ]
 
 if settings.DEBUG:

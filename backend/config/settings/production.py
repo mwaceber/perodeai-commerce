@@ -4,6 +4,7 @@ from .base import *  # noqa: F403
 from .base import ALLOWED_HOSTS as configured_hosts
 from .base import SECRET_KEY as configured_secret
 from .database import database_config
+from .mail import mail_config
 
 DEBUG = False
 
@@ -25,3 +26,10 @@ SECURE_HSTS_SECONDS = 0
 SECURE_HSTS_INCLUDE_SUBDOMAINS = False
 SECURE_HSTS_PRELOAD = False
 SECURE_REFERRER_POLICY = "same-origin"
+SESSION_COOKIE_NAME = "__Host-perodeai_session"
+CSRF_COOKIE_NAME = "__Host-perodeai_csrf"
+SESSION_COOKIE_DOMAIN = None
+CSRF_COOKIE_DOMAIN = None
+SESSION_COOKIE_PATH = "/"
+CSRF_COOKIE_PATH = "/"
+globals().update(mail_config(production=True))

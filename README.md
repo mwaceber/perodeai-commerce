@@ -271,3 +271,82 @@ GitHub Actions verifies:
 ### Development milestone
 
 Day 004: Production backend architecture.
+
+
+## Authentication architecture
+
+PerodeAI Commerce uses:
+
+- Django authentication.
+- Argon2id password hashing.
+- Server-side PostgreSQL sessions.
+- Email activation.
+- Single-use password recovery tokens.
+- CSRF protection.
+- Database-backed rate limiting.
+- Session generation-based invalidation.
+- Trusted organizational resolution.
+
+## Account operator environment
+
+Create backend/.env.operator using its example file.
+
+Never expose operator credentials to the ordinary
+HTTP application.
+
+## Invite a development account
+
+From backend:
+
+    uv run --locked --env-file .env.operator \
+        python manage.py invite_account \
+        user@example.invalid
+
+Development messages are stored in backend/.mailbox.
+
+## Account status administration
+
+    uv run --locked --env-file .env.operator \
+        python manage.py set_account_status \
+        PRINCIPAL_UUID disabled
+
+Use enabled to reactivate an account.
+
+## Authentication endpoints
+
+- GET /api/v1/auth/csrf/
+- POST /api/v1/auth/activate/
+- POST /api/v1/auth/login/
+- POST /api/v1/auth/logout/
+- GET /api/v1/auth/me/
+- POST /api/v1/auth/password/change/
+- POST /api/v1/auth/password/reset/request/
+- POST /api/v1/auth/password/reset/confirm/
+
+## Organization endpoints
+
+- GET /api/v1/organizations/
+- GET /api/v1/organizations/{organization_id}/
+
+## Database security verification
+
+    ./scripts/database/verify_auth.sh
+
+## Authentication maintenance
+
+    uv run --locked --env-file .env.operator \
+        python manage.py cleanup_auth
+
+    uv run --locked --env-file .env.runtime \
+        python manage.py clearsessions
+
+## Architecture documentation
+
+- ADR-001: Multi-tenant architecture.
+- ADR-002: Backend architecture.
+- ADR-003: Authentication and identity security.
+
+## Development milestone
+
+Day 005: Identity, authentication, session security
+and trusted organizational resolution.

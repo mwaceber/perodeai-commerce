@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 from uuid import UUID
 
+from apps.accounts.repository import fetch_all
+
 from .context import TenantAccessDenied, tenant_transaction
 from .models import Organization
 
@@ -42,3 +44,39 @@ def get_organization_details(
             timezone=organization.timezone,
             status=organization.status,
         )
+
+
+@dataclass(frozen=True, slots=True)
+class OrganizationMembership:
+    organization_id: UUID
+    slug: str
+    display_name: str
+    role_code: str
+    branch_scope: str
+
+
+def list_organizations_for_principal(
+    *,
+    principal_id: UUID,
+) -> list[OrganizationMembership]:
+    if not isinstance(principal_id, UUID):
+        raise TypeError("principal_id must be a UUID.")
+
+    rows = fetch_all(
+        """
+        SELECT *
+        FROM tenancy.list_my_organizations(%s)
+        """,
+        [principal_id],
+    )
+
+    return [
+        OrganizationMembership(
+            organization_id=row[0],
+            slug=row[1],
+            display_name=row[2],
+            role_code=row[3],
+            branch_scope=row[4],
+        )
+        for row in rows
+    ]

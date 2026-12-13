@@ -43,3 +43,10 @@ data/raw/
 htmlcov/
 coverage.xml
 .coverage.*
+
+# Authentication development email
+backend/.mailbox/
+
+# Restricted operator credentials
+backend/.env.operator
+!backend/.env.operator.example
