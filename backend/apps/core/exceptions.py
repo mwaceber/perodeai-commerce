@@ -22,6 +22,7 @@ ERROR_MESSAGES = {
     429: "Too many requests.",
     500: "An unexpected server error occurred.",
     503: "The service is temporarily unavailable.",
+    409: "The request conflicts with existing state.",
 }
 
 

@@ -350,3 +350,71 @@ Use enabled to reactivate an account.
 
 Day 005: Identity, authentication, session security
 and trusted organizational resolution.
+
+## Business onboarding and organization management
+
+PerodeAI Commerce supports authenticated business
+registration and organizational administration.
+
+### Business onboarding
+
+- Atomic organization creation.
+- Primary owner membership.
+- Initial operational branch.
+- Organization settings.
+- Principal-scoped idempotency keys.
+
+### Organizational administration
+
+- Employee invitations.
+- Email-bound invitation acceptance.
+- Membership role management.
+- Branch access assignments.
+- Tenant-specific membership revocation.
+- Branch creation and deactivation.
+- Protected two-party ownership transfer.
+- Organizational lifecycle audit events.
+
+### Database management
+
+Day 006 database changes are applied through
+the tenancy business management migration.
+
+From backend:
+
+    uv run --locked --env-file .env.migration \
+        python manage.py migrate
+
+### Database security verification
+
+From the repository root:
+
+    ./scripts/database/verify_business.sh
+
+This includes the database foundation, tenancy,
+authentication and business management suites.
+
+### Business onboarding API
+
+    POST /api/v1/organizations/onboard/
+
+Requires an authenticated session, CSRF protection
+and an Idempotency-Key UUID header.
+
+### Organizational management API
+
+See backend/openapi.yaml for the complete
+settings, invitations, membership, branches,
+ownership and audit event API contracts.
+
+### Architecture documentation
+
+- ADR-001: Multi-tenant architecture.
+- ADR-002: Backend architecture.
+- ADR-003: Authentication security.
+- ADR-004: Business onboarding and management.
+
+### Development milestone
+
+Day 006: Business onboarding and organizational
+management.

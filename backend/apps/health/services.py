@@ -52,6 +52,42 @@ def database_is_ready() -> bool:
                         'identity.auth_lookup(text,uuid)'
                     ) IS NOT NULL
 
+                    AND to_regclass(
+                        'tenancy.organization_settings'
+                    ) IS NOT NULL
+
+                    AND to_regclass(
+                        'tenancy.employee_invitations'
+                    ) IS NOT NULL
+
+                    AND to_regclass(
+                        'tenancy.ownership_transfers'
+                    ) IS NOT NULL
+
+                    AND EXISTS (
+                        SELECT 1
+                        FROM pg_catalog.pg_class AS relation
+                        JOIN pg_catalog.pg_namespace AS namespace
+                          ON namespace.oid = relation.relnamespace
+                        WHERE namespace.nspname = 'operations'
+                          AND relation.relname = 'onboarding_requests'
+                          AND relation.relkind IN ('r', 'p')
+                    )
+
+                    AND EXISTS (
+                        SELECT 1
+                        FROM pg_catalog.pg_class AS relation
+                        JOIN pg_catalog.pg_namespace AS namespace
+                          ON namespace.oid = relation.relnamespace
+                        WHERE namespace.nspname = 'governance'
+                          AND relation.relname = 'organization_events'
+                          AND relation.relkind IN ('r', 'p')
+                    )
+
+                    AND to_regprocedure(
+                        'tenancy.customer_onboard(uuid,uuid,uuid,jsonb,uuid)'
+                    ) IS NOT NULL
+
                 """
             )
 

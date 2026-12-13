@@ -19,6 +19,10 @@ api_v1_patterns = [
         "organizations/",
         include("apps.tenancy.urls"),
     ),
+    path(
+        "organizations/",
+        include("apps.tenancy.management_urls"),
+    ),
 ]
 
 if settings.DEBUG:

@@ -316,6 +316,703 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/v1/organizations/{organization_id}/audit-events/:
+    get:
+      operationId: organization_audit_events_list
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+      - in: query
+        name: offset
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 0
+          default: 0
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Governance
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OrganizationEvent'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/branches/:
+    get:
+      operationId: organization_branches_list
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+      - in: query
+        name: offset
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 0
+          default: 0
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Branches
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Branch'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+    post:
+      operationId: organization_branch_create
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Branches
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BranchCreate'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Branch'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/branches/{branch_id}/:
+    put:
+      operationId: organization_branch_update
+      parameters:
+      - in: path
+        name: branch_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Branches
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BranchUpdate'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Branch'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/invitations/:
+    get:
+      operationId: organization_invitations_list
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+      - in: query
+        name: offset
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 0
+          default: 0
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Invitations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvitationRead'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+    post:
+      operationId: organization_employee_invite
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Invitations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmployeeInvitation'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/invitations/{invitation_id}/cancel/:
+    post:
+      operationId: employee_invitation_cancel
+      parameters:
+      - in: path
+        name: invitation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Invitations
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/members/:
+    get:
+      operationId: organization_members_list
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+      - in: query
+        name: offset
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 0
+          default: 0
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Memberships
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Member'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/members/{principal_id}/:
+    put:
+      operationId: organization_member_update
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: principal_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Memberships
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MembershipUpdate'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/ownership-transfers/:
+    get:
+      operationId: ownership_transfers_list
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+      - in: query
+        name: offset
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 0
+          default: 0
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Ownership
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OwnershipRead'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+    post:
+      operationId: ownership_transfer_request
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Ownership
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OwnershipRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnershipResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/ownership-transfers/{transfer_id}/resolve/:
+    post:
+      operationId: ownership_transfer_resolve
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: transfer_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Ownership
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OwnershipResolution'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnershipResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/settings/:
+    get:
+      operationId: organization_settings_read
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Organization Settings
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+    put:
+      operationId: organization_settings_update
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Organization Settings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SettingsInput'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/invitations/accept/:
+    post:
+      operationId: employee_invitation_accept
+      tags:
+      - Invitations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationAcceptance'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationAccepted'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/onboard/:
+    post:
+      operationId: business_onboarding
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Business Onboarding
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Onboarding'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnboardingResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnboardingResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/v1/schema/:
     get:
       operationId: schema_retrieve
@@ -462,6 +1159,115 @@ paths:
           description: ''
 components:
   schemas:
+    ActionEnum:
+      enum:
+      - accept
+      - cancel
+      type: string
+      description: |-
+        * `accept` - accept
+        * `cancel` - cancel
+    BaseCurrencyEnum:
+      enum:
+      - TZS
+      - USD
+      - KES
+      - UGX
+      - RWF
+      - BIF
+      - ZMW
+      - MWK
+      - CDF
+      type: string
+      description: |-
+        * `TZS` - TZS
+        * `USD` - USD
+        * `KES` - KES
+        * `UGX` - UGX
+        * `RWF` - RWF
+        * `BIF` - BIF
+        * `ZMW` - ZMW
+        * `MWK` - MWK
+        * `CDF` - CDF
+    Branch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - code
+      - created_at
+      - id
+      - name
+      - status
+      - updated_at
+    BranchCreate:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 32
+          pattern: ^[A-Z0-9][A-Z0-9_-]{0,31}$
+        name:
+          type: string
+          maxLength: 200
+      required:
+      - code
+      - name
+    BranchScopeEnum:
+      enum:
+      - all
+      - assigned
+      type: string
+      description: |-
+        * `all` - all
+        * `assigned` - assigned
+    BranchUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        status:
+          $ref: '#/components/schemas/BranchUpdateStatusEnum'
+      required:
+      - name
+      - status
+    BranchUpdateStatusEnum:
+      enum:
+      - active
+      - inactive
+      type: string
+      description: |-
+        * `active` - active
+        * `inactive` - inactive
+    BusinessTypeEnum:
+      enum:
+      - retail
+      - wholesale
+      - services
+      - mixed
+      - other
+      type: string
+      description: |-
+        * `retail` - retail
+        * `wholesale` - wholesale
+        * `services` - services
+        * `mixed` - mixed
+        * `other` - other
     CSRF:
       type: object
       properties:
@@ -469,6 +1275,27 @@ components:
           type: string
       required:
       - csrf_token
+    EmployeeInvitation:
+      type: object
+      properties:
+        role_code:
+          $ref: '#/components/schemas/RoleCodeEnum'
+        branch_scope:
+          $ref: '#/components/schemas/BranchScopeEnum'
+        branch_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 100
+        email:
+          type: string
+          format: email
+          maxLength: 254
+      required:
+      - branch_scope
+      - email
+      - role_code
     Error:
       type: object
       properties:
@@ -495,9 +1322,17 @@ components:
       type: object
       properties:
         status:
-          $ref: '#/components/schemas/StatusEnum'
+          $ref: '#/components/schemas/HealthStatusEnum'
       required:
       - status
+    HealthStatusEnum:
+      enum:
+      - ok
+      - unavailable
+      type: string
+      description: |-
+        * `ok` - ok
+        * `unavailable` - unavailable
     Identity:
       type: object
       properties:
@@ -513,6 +1348,86 @@ components:
       - email
       - email_verified
       - principal_id
+    InvitationAcceptance:
+      type: object
+      properties:
+        token:
+          type: string
+          writeOnly: true
+          pattern: ^[A-Za-z0-9_-]{43}$
+      required:
+      - token
+    InvitationAccepted:
+      type: object
+      properties:
+        organization_id:
+          type: string
+          format: uuid
+      required:
+      - organization_id
+    InvitationRead:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        role_code:
+          type: string
+        branch_scope:
+          type: string
+        branch_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        invited_by:
+          type: string
+          format: uuid
+        status:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - branch_ids
+      - branch_scope
+      - created_at
+      - email
+      - expires_at
+      - id
+      - invited_by
+      - resolved_at
+      - role_code
+      - status
+    InvitationResult:
+      type: object
+      properties:
+        invitation_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+      required:
+      - invitation_id
+      - status
+    LanguageCodeEnum:
+      enum:
+      - en
+      - sw
+      type: string
+      description: |-
+        * `en` - en
+        * `sw` - sw
     Login:
       type: object
       properties:
@@ -537,6 +1452,65 @@ components:
       required:
       - csrf_token
       - user
+    Member:
+      type: object
+      properties:
+        principal_id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+          nullable: true
+        role_code:
+          type: string
+        status:
+          type: string
+        branch_scope:
+          type: string
+        branch_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - branch_ids
+      - branch_scope
+      - created_at
+      - email
+      - principal_id
+      - role_code
+      - status
+    MembershipUpdate:
+      type: object
+      properties:
+        role_code:
+          $ref: '#/components/schemas/RoleCodeEnum'
+        branch_scope:
+          $ref: '#/components/schemas/BranchScopeEnum'
+        branch_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 100
+        status:
+          $ref: '#/components/schemas/MembershipUpdateStatusEnum'
+      required:
+      - branch_scope
+      - role_code
+      - status
+    MembershipUpdateStatusEnum:
+      enum:
+      - active
+      - revoked
+      type: string
+      description: |-
+        * `active` - active
+        * `revoked` - revoked
     Message:
       type: object
       properties:
@@ -544,6 +1518,50 @@ components:
           type: string
       required:
       - message
+    Onboarding:
+      type: object
+      properties:
+        slug:
+          type: string
+          maxLength: 80
+          minLength: 3
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+        display_name:
+          type: string
+          maxLength: 200
+        legal_name:
+          type: string
+          nullable: true
+          maxLength: 250
+        business_type:
+          $ref: '#/components/schemas/BusinessTypeEnum'
+        base_currency:
+          allOf:
+          - $ref: '#/components/schemas/BaseCurrencyEnum'
+          default: TZS
+        timezone:
+          type: string
+          default: Africa/Dar_es_Salaam
+          maxLength: 100
+        branch_name:
+          type: string
+          default: Main Branch
+          maxLength: 200
+      required:
+      - business_type
+      - display_name
+      - slug
+    OnboardingResult:
+      type: object
+      properties:
+        organization_id:
+          type: string
+          format: uuid
+        replayed:
+          type: boolean
+      required:
+      - organization_id
+      - replayed
     OrganizationDetails:
       type: object
       properties:
@@ -570,6 +1588,38 @@ components:
       - slug
       - status
       - timezone
+    OrganizationEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        actor_principal_id:
+          type: string
+          format: uuid
+          nullable: true
+        request_id:
+          type: string
+          format: uuid
+          nullable: true
+        event:
+          type: string
+        entity_id:
+          type: string
+          format: uuid
+          nullable: true
+        details: {}
+        occurred_at:
+          type: string
+          format: date-time
+      required:
+      - actor_principal_id
+      - details
+      - entity_id
+      - event
+      - id
+      - occurred_at
+      - request_id
     OrganizationMembership:
       type: object
       properties:
@@ -590,6 +1640,71 @@ components:
       - organization_id
       - role_code
       - slug
+    OwnershipRead:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        from_principal_id:
+          type: string
+          format: uuid
+        to_principal_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - created_at
+      - expires_at
+      - from_principal_id
+      - id
+      - resolved_at
+      - status
+      - to_principal_id
+    OwnershipRequest:
+      type: object
+      properties:
+        target_principal_id:
+          type: string
+          format: uuid
+        password:
+          type: string
+          writeOnly: true
+          maxLength: 128
+      required:
+      - password
+      - target_principal_id
+    OwnershipResolution:
+      type: object
+      properties:
+        action:
+          $ref: '#/components/schemas/ActionEnum'
+        password:
+          type: string
+          writeOnly: true
+          maxLength: 128
+      required:
+      - action
+      - password
+    OwnershipResult:
+      type: object
+      properties:
+        transfer_id:
+          type: string
+          format: uuid
+      required:
+      - transfer_id
     PasswordChange:
       type: object
       properties:
@@ -614,14 +1729,54 @@ components:
           maxLength: 254
       required:
       - email
-    StatusEnum:
+    RoleCodeEnum:
       enum:
-      - ok
-      - unavailable
+      - admin
+      - manager
+      - staff
+      - analyst
       type: string
       description: |-
-        * `ok` - ok
-        * `unavailable` - unavailable
+        * `admin` - admin
+        * `manager` - manager
+        * `staff` - staff
+        * `analyst` - analyst
+    Settings:
+      type: object
+      properties:
+        language_code:
+          $ref: '#/components/schemas/LanguageCodeEnum'
+        week_starts_on:
+          type: integer
+          maximum: 7
+          minimum: 1
+        receipt_footer:
+          type: string
+          maxLength: 500
+        organization_id:
+          type: string
+          format: uuid
+      required:
+      - language_code
+      - organization_id
+      - receipt_footer
+      - week_starts_on
+    SettingsInput:
+      type: object
+      properties:
+        language_code:
+          $ref: '#/components/schemas/LanguageCodeEnum'
+        week_starts_on:
+          type: integer
+          maximum: 7
+          minimum: 1
+        receipt_footer:
+          type: string
+          maxLength: 500
+      required:
+      - language_code
+      - receipt_footer
+      - week_starts_on
     TokenCompletion:
       type: object
       properties:

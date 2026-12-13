@@ -1,0 +1,79 @@
+from django.urls import path
+
+from .management_views import (
+    BranchDetailView,
+    BranchesView,
+    InvitationAcceptanceView,
+    InvitationCancellationView,
+    InvitationsView,
+    MembershipDetailView,
+    MembersView,
+    OnboardingView,
+    OrganizationEventsView,
+    OrganizationSettingsView,
+    OwnershipResolutionView,
+    OwnershipTransfersView,
+)
+
+urlpatterns = [
+    path(
+        "onboard/",
+        OnboardingView.as_view(),
+        name="business-onboarding",
+    ),
+    path(
+        "invitations/accept/",
+        InvitationAcceptanceView.as_view(),
+        name="employee-invitation-accept",
+    ),
+    path(
+        "<uuid:organization_id>/settings/",
+        OrganizationSettingsView.as_view(),
+        name="organization-settings",
+    ),
+    path(
+        "<uuid:organization_id>/members/",
+        MembersView.as_view(),
+        name="organization-members",
+    ),
+    path(
+        "<uuid:organization_id>/members/<uuid:principal_id>/",
+        MembershipDetailView.as_view(),
+        name="organization-member-detail",
+    ),
+    path(
+        "<uuid:organization_id>/invitations/",
+        InvitationsView.as_view(),
+        name="organization-invitations",
+    ),
+    path(
+        "<uuid:organization_id>/invitations/<uuid:invitation_id>/cancel/",
+        InvitationCancellationView.as_view(),
+        name="organization-invitation-cancel",
+    ),
+    path(
+        "<uuid:organization_id>/branches/",
+        BranchesView.as_view(),
+        name="organization-branches",
+    ),
+    path(
+        "<uuid:organization_id>/branches/<uuid:branch_id>/",
+        BranchDetailView.as_view(),
+        name="organization-branch-detail",
+    ),
+    path(
+        "<uuid:organization_id>/ownership-transfers/",
+        OwnershipTransfersView.as_view(),
+        name="organization-ownership-transfers",
+    ),
+    path(
+        "<uuid:organization_id>/ownership-transfers/<uuid:transfer_id>/resolve/",
+        OwnershipResolutionView.as_view(),
+        name="organization-ownership-resolution",
+    ),
+    path(
+        "<uuid:organization_id>/audit-events/",
+        OrganizationEventsView.as_view(),
+        name="organization-audit-events",
+    ),
+]
