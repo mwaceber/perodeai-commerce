@@ -26,6 +26,9 @@ jobs:
 
     timeout-minutes: 30
 
+    env:
+      CI_OPERATOR_PASSWORD: "day004-ci-operator-only"
+
     defaults:
       run:
         shell: bash
@@ -126,8 +129,6 @@ jobs:
           CI_AUTH_FIXTURES: "1"
           CI_BUSINESS_TESTS: "1"
           CI_CATALOG_TESTS: "1"
-
-          CI_OPERATOR_PASSWORD: "day004-ci-operator-only"
 
         run: |
           uv run --locked \

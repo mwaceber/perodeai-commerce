@@ -41,7 +41,8 @@ sudo docker compose exec -T postgres \
     -X \
     -U perodeai_admin \
     -d perodeai_commerce \
-    --set=ON_ERROR_STOP=1 <<'SQL'
+    --set=ON_ERROR_STOP=1 \
+    --set=ci_operator_password="$CI_OPERATOR_PASSWORD" <<'SQL'
 
 SET password_encryption = 'scram-sha-256';
 
@@ -52,7 +53,7 @@ ALTER ROLE perodeai_migrator
     PASSWORD '1946f8c341024be6ce13196722bd28d86516d69a';
 
 ALTER ROLE perodeai_tenant_operator
-    PASSWORD 'a97f9f4a7c18319782654aed7a136e1bfdb4b592';
+    PASSWORD :'ci_operator_password';
 
 SQL
 
