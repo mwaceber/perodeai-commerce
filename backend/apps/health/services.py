@@ -114,6 +114,30 @@ def database_is_ready() -> bool:
                         'commerce_catalog.customer_write(uuid,uuid,uuid,text,uuid,jsonb,uuid)'
                     ) IS NOT NULL
 
+                    AND to_regclass(
+                        'commerce_inventory.warehouses'
+                    ) IS NOT NULL
+
+                    AND to_regclass(
+                        'commerce_inventory.stock_balances'
+                    ) IS NOT NULL
+
+                    AND to_regclass(
+                        'commerce_inventory.stock_movements'
+                    ) IS NOT NULL
+
+                    AND to_regclass(
+                        'commerce_inventory.reservations'
+                    ) IS NOT NULL
+
+                    AND to_regclass(
+                        'commerce_inventory.reconciliation'
+                    ) IS NOT NULL
+
+                    AND to_regprocedure(
+                        'commerce_inventory.customer_command(uuid,uuid,uuid,uuid,text,jsonb,uuid)'
+                    ) IS NOT NULL
+
                 """
             )
 

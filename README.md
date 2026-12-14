@@ -499,3 +499,77 @@ See docs/architecture/ADR-005-product-catalogue.md.
 ### Development milestone
 
 Day 007: Product catalogue architecture.
+
+## Inventory management engine
+
+PerodeAI Commerce maintains an append-only
+stock movement ledger and a transactional
+inventory balance projection.
+
+### Inventory capabilities
+
+- Organization and branch-owned warehouses.
+- Variant-specific inventory items.
+- Batch and expiration tracking.
+- Exact decimal stock quantities.
+- Stock receipts and withdrawals.
+- Atomic warehouse transfers.
+- Controlled stock adjustments.
+- Stock reservations and consumption.
+- Reservation release and expiry processing.
+- Moving weighted-average valuation.
+- Replenishment thresholds.
+- Transactional idempotency.
+- Inventory reconciliation.
+- Branch-restricted inventory authorization.
+
+### Inventory API
+
+    /api/v1/organizations/{organization_id}/inventory/
+
+Inventory command endpoints require an
+Idempotency-Key UUID header.
+
+The API specification is available in:
+
+    backend/openapi.yaml
+
+### Inventory database migrations
+
+From backend:
+
+    uv run --locked --env-file .env.migration \
+        python manage.py migrate
+
+### Database security verification
+
+From the repository root:
+
+    ./scripts/database/verify_inventory.sh
+
+### Development inventory smoke test
+
+With the development backend running:
+
+    python3 scripts/smoke/inventory_demo.py
+
+The smoke test creates development inventory
+and supports explicit compensating cleanup.
+
+### Important boundaries
+
+Inventory withdrawals do not represent sales.
+
+Catalogue reference cost does not determine
+inventory acquisition valuation.
+
+Reservation expiry requires explicit processing
+until the scheduled worker is implemented.
+
+### Architecture documentation
+
+See docs/architecture/ADR-006-inventory-engine.md.
+
+### Development milestone
+
+Day 008: Inventory management engine.

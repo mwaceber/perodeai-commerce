@@ -26,6 +26,7 @@ INSTALLED_APPS = [
     "apps.tenancy.apps.TenancyConfig",
     "apps.health.apps.HealthConfig",
     "apps.catalog.apps.CatalogConfig",
+    "apps.inventory.apps.InventoryConfig",
 ]
 
 MIDDLEWARE = [
