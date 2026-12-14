@@ -88,6 +88,32 @@ def database_is_ready() -> bool:
                         'tenancy.customer_onboard(uuid,uuid,uuid,jsonb,uuid)'
                     ) IS NOT NULL
 
+                    AND to_regclass(
+                        'commerce_catalog.products'
+                    ) IS NOT NULL
+
+                    AND to_regclass(
+                        'commerce_catalog.product_variants'
+                    ) IS NOT NULL
+
+                    AND to_regclass(
+                        'commerce_catalog.variant_prices'
+                    ) IS NOT NULL
+
+                    AND EXISTS (
+                        SELECT 1
+                        FROM pg_catalog.pg_class AS relation
+                        JOIN pg_catalog.pg_namespace AS namespace
+                          ON namespace.oid = relation.relnamespace
+                        WHERE namespace.nspname = 'governance'
+                          AND relation.relname = 'catalog_events'
+                          AND relation.relkind IN ('r', 'p')
+                    )
+
+                    AND to_regprocedure(
+                        'commerce_catalog.customer_write(uuid,uuid,uuid,text,uuid,jsonb,uuid)'
+                    ) IS NOT NULL
+
                 """
             )
 

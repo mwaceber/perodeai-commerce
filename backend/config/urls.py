@@ -23,6 +23,10 @@ api_v1_patterns = [
         "organizations/",
         include("apps.tenancy.management_urls"),
     ),
+    path(
+        "organizations/<uuid:organization_id>/catalog/",
+        include("apps.catalog.urls"),
+    ),
 ]
 
 if settings.DEBUG:

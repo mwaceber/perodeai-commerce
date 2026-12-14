@@ -214,7 +214,8 @@ CREATE TABLE IF NOT EXISTS tenancy.role_permissions (
 
     CONSTRAINT role_permission_format_check
         CHECK (
-            permission_code ~ '^[a-z][a-z0-9_]*[.][a-z][a-z0-9_]*$'
+            permission_code ~
+                '^[a-z][a-z0-9_]*([.][a-z][a-z0-9_]*)+$'
         )
 );
 

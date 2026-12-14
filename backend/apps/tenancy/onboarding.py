@@ -61,6 +61,8 @@ def translate_database_errors():
             "23502",
             "23503",
             "23514",
+            "22003",
+            "22001",
         }:
             raise ValidationError("Invalid business configuration.") from exc
 

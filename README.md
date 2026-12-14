@@ -296,13 +296,20 @@ HTTP application.
 
 ## Invite a development account
 
-From backend:
+There is no pre-created development account. Use any valid email address
+you control, and use that same address when the catalogue smoke script asks
+for an email.
+
+From `backend`, invite the account:
 
     uv run --locked --env-file .env.operator \
         python manage.py invite_account \
-        user@example.invalid
+        you@example.com
 
-Development messages are stored in backend/.mailbox.
+In development, the activation email is written to `backend/.mailbox`.
+Activate the account using its token at `/api/v1/auth/activate/` and set a
+password of at least 15 characters. Then run `scripts/smoke/catalog_demo.py`
+and enter the same email and password.
 
 ## Account status administration
 
@@ -418,3 +425,77 @@ ownership and audit event API contracts.
 
 Day 006: Business onboarding and organizational
 management.
+
+## Product catalogue architecture
+
+PerodeAI Commerce uses an organization-scoped
+product catalogue with separate parent products
+and sellable variants.
+
+### Catalogue capabilities
+
+- Hierarchical product categories.
+- Product and variant lifecycle management.
+- Tenant-scoped SKUs and alternative identifiers.
+- Standard measurement units.
+- Typed configurable product attributes.
+- Immutable historical pricing revisions.
+- Restricted acquisition cost access.
+- Supplier and sourcing relationships.
+- Pending product media metadata.
+- Product search and filtering.
+- Catalogue-specific authorization.
+- Organizational audit events.
+
+### Catalogue migrations
+
+From backend:
+
+    uv run --locked --env-file .env.migration \
+        python manage.py migrate
+
+### Catalogue API
+
+    /api/v1/organizations/{organization_id}/catalog/
+
+See backend/openapi.yaml for the API contracts.
+
+### Database verification
+
+From the repository root:
+
+    ./scripts/database/verify_catalog.sh
+
+This includes all previous infrastructure,
+tenancy, authentication and business management
+database verification suites.
+
+### Local catalogue smoke test
+
+With the development backend running:
+
+    python3 scripts/smoke/catalog_demo.py
+
+The script creates clearly labelled development
+records and archives its test product.
+
+### Important commercial boundaries
+
+Catalogue prices are not historical sales prices.
+
+Reference acquisition costs are not actual
+inventory valuations.
+
+Catalogue sellability does not establish
+stock availability.
+
+Inventory quantities and movements are implemented
+in the inventory domain.
+
+### Architecture documentation
+
+See docs/architecture/ADR-005-product-catalogue.md.
+
+### Development milestone
+
+Day 007: Product catalogue architecture.

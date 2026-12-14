@@ -94,7 +94,7 @@ jobs:
 
       - name: Run database security regression tests
         run: |
-          ./scripts/database/verify_business.sh
+          ./scripts/database/verify_catalog.sh
 
       - name: Provision isolated CI tenants
         run: |
@@ -125,6 +125,7 @@ jobs:
           CI_TENANT_FIXTURES: "1"
           CI_AUTH_FIXTURES: "1"
           CI_BUSINESS_TESTS: "1"
+          CI_CATALOG_TESTS: "1"
 
           CI_OPERATOR_PASSWORD: "day004-ci-operator-only"
 
@@ -136,7 +137,6 @@ jobs:
             --cov=config \
             --cov-report=term-missing \
             -v
-
 
       - name: Validate OpenAPI specification
         working-directory: backend
