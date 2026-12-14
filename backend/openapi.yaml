@@ -3978,6 +3978,1030 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/v1/organizations/{organization_id}/sales/cancel/:
+    post:
+      operationId: sales_cancel
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Sales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaleAction'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesCommandResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesCommandResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/sales/complete/:
+    post:
+      operationId: sales_complete
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Sales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompleteSale'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesCommandResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesCommandResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/sales/confirm/:
+    post:
+      operationId: sales_confirm
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Sales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaleAction'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesCommandResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesCommandResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/sales/customers/:
+    get:
+      operationId: sales_read_customers
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+      - in: query
+        name: offset
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 0
+          default: 0
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: sale_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: warehouse_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - Sales
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CustomerRead'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/sales/customers/create/:
+    post:
+      operationId: sales_customer_create
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Sales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerCreate'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesCommandResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesCommandResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/sales/drafts/create/:
+    post:
+      operationId: sales_draft_create
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Sales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DraftCreate'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesCommandResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesCommandResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/sales/events/:
+    get:
+      operationId: sales_read_events
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+      - in: query
+        name: offset
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 0
+          default: 0
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: sale_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: warehouse_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - Sales
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SaleEvent'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/sales/lines/:
+    get:
+      operationId: sales_read_lines
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+      - in: query
+        name: offset
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 0
+          default: 0
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: sale_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: warehouse_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - Sales
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SaleLineRead'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/sales/payments/:
+    get:
+      operationId: sales_read_payments
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+      - in: query
+        name: offset
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 0
+          default: 0
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: sale_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: warehouse_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - Sales
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PaymentRead'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/sales/payments/record/:
+    post:
+      operationId: sales_payment_record
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Sales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordPayment'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesCommandResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesCommandResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/sales/profit/:
+    get:
+      operationId: sales_read_profit
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+      - in: query
+        name: offset
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 0
+          default: 0
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: sale_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: warehouse_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - Sales
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProfitRead'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/sales/reconciliation/:
+    get:
+      operationId: sales_read_reconciliation
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+      - in: query
+        name: offset
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 0
+          default: 0
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: sale_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: warehouse_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - Sales
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Reconciliation'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/sales/refunds/record/:
+    post:
+      operationId: sales_refund_record
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Sales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Refund'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesCommandResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesCommandResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/sales/returns/:
+    get:
+      operationId: sales_read_returns
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+      - in: query
+        name: offset
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 0
+          default: 0
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: sale_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: warehouse_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - Sales
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReturnRead'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/sales/returns/record/:
+    post:
+      operationId: sales_return_record
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Sales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Return'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesCommandResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesCommandResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/sales/transactions/:
+    get:
+      operationId: sales_read_sales
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+      - in: query
+        name: offset
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 0
+          default: 0
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: sale_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: warehouse_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - Sales
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SaleRead'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/v1/organizations/{organization_id}/settings/:
     get:
       operationId: organization_settings_read
@@ -4588,6 +5612,18 @@ components:
       required:
       - is_active
       - name
+    CompleteSale:
+      type: object
+      properties:
+        sale_id:
+          type: string
+          format: uuid
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentInput'
+      required:
+      - sale_id
     ContentTypeEnum:
       enum:
       - image/jpeg
@@ -4598,6 +5634,37 @@ components:
         * `image/jpeg` - image/jpeg
         * `image/png` - image/png
         * `image/webp` - image/webp
+    CustomerCreate:
+      type: object
+      properties:
+        display_name:
+          type: string
+          maxLength: 200
+        external_reference:
+          type: string
+          nullable: true
+          maxLength: 128
+      required:
+      - display_name
+    CustomerRead:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+        external_reference:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - created_at
+      - display_name
+      - external_reference
+      - id
     DirectionEnum:
       enum:
       - increase
@@ -4606,6 +5673,28 @@ components:
       description: |-
         * `increase` - increase
         * `decrease` - decrease
+    DraftCreate:
+      type: object
+      properties:
+        warehouse_id:
+          type: string
+          format: uuid
+        customer_id:
+          type: string
+          format: uuid
+          nullable: true
+        transaction_discount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+          default: '0.00'
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaleLineInput'
+      required:
+      - lines
+      - warehouse_id
     EmployeeInvitation:
       type: object
       properties:
@@ -5035,6 +6124,18 @@ components:
           type: string
       required:
       - message
+    MethodEnum:
+      enum:
+      - cash
+      - mobile_money
+      - bank_transfer
+      - card
+      type: string
+      description: |-
+        * `cash` - cash
+        * `mobile_money` - mobile_money
+        * `bank_transfer` - bank_transfer
+        * `card` - card
     Movement:
       type: object
       properties:
@@ -5285,6 +6386,63 @@ components:
           maxLength: 254
       required:
       - email
+    PaymentInput:
+      type: object
+      properties:
+        method:
+          $ref: '#/components/schemas/MethodEnum'
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+        external_reference:
+          type: string
+          nullable: true
+          maxLength: 128
+        reason:
+          type: string
+          default: ''
+          maxLength: 1000
+      required:
+      - amount
+      - method
+    PaymentRead:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        entry_type:
+          type: string
+        method:
+          type: string
+        amount:
+          type: string
+        external_reference:
+          type: string
+          nullable: true
+        original_payment_id:
+          type: string
+          format: uuid
+          nullable: true
+        actor_principal_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+        occurred_at:
+          type: string
+          format: date-time
+      required:
+      - actor_principal_id
+      - amount
+      - entry_type
+      - external_reference
+      - id
+      - method
+      - occurred_at
+      - original_payment_id
+      - reason
     PriceCreate:
       type: object
       properties:
@@ -5468,6 +6626,105 @@ components:
       required:
       - expected_version
       - name
+    ProfitRead:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        branch_id:
+          type: string
+          format: uuid
+        warehouse_id:
+          type: string
+          format: uuid
+        customer_id:
+          type: string
+          format: uuid
+          nullable: true
+        status:
+          type: string
+        lifecycle_status:
+          type: string
+        payment_status:
+          type: string
+        return_status:
+          type: string
+        currency_code:
+          type: string
+        gross_amount:
+          type: string
+        line_discount_total:
+          type: string
+        transaction_discount:
+          type: string
+        net_amount:
+          type: string
+        return_credit:
+          type: string
+        net_revenue:
+          type: string
+          nullable: true
+        total_paid:
+          type: string
+        total_refunded:
+          type: string
+        net_received:
+          type: string
+        outstanding_amount:
+          type: string
+        refund_due:
+          type: string
+        receipt_number:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        original_cogs:
+          type: string
+        reversed_cogs:
+          type: string
+        net_cogs:
+          type: string
+        gross_profit:
+          type: string
+        gross_margin_percent:
+          type: string
+          nullable: true
+      required:
+      - branch_id
+      - completed_at
+      - created_at
+      - currency_code
+      - customer_id
+      - gross_amount
+      - gross_margin_percent
+      - gross_profit
+      - id
+      - lifecycle_status
+      - line_discount_total
+      - net_amount
+      - net_cogs
+      - net_received
+      - net_revenue
+      - original_cogs
+      - outstanding_amount
+      - payment_status
+      - receipt_number
+      - refund_due
+      - return_credit
+      - return_status
+      - reversed_cogs
+      - status
+      - total_paid
+      - total_refunded
+      - transaction_discount
+      - warehouse_id
     Receipt:
       type: object
       properties:
@@ -5494,6 +6751,85 @@ components:
       - reason
       - unit_cost
       - warehouse_id
+    Reconciliation:
+      type: object
+      properties:
+        sale_id:
+          type: string
+          format: uuid
+        warehouse_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        gross_amount:
+          type: string
+        line_gross:
+          type: string
+        net_amount:
+          type: string
+        line_net:
+          type: string
+        is_consistent:
+          type: boolean
+      required:
+      - gross_amount
+      - is_consistent
+      - line_gross
+      - line_net
+      - net_amount
+      - sale_id
+      - status
+      - warehouse_id
+    RecordPayment:
+      type: object
+      properties:
+        method:
+          $ref: '#/components/schemas/MethodEnum'
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+        external_reference:
+          type: string
+          nullable: true
+          maxLength: 128
+        reason:
+          type: string
+          default: ''
+          maxLength: 1000
+        sale_id:
+          type: string
+          format: uuid
+      required:
+      - amount
+      - method
+      - sale_id
+    Refund:
+      type: object
+      properties:
+        sale_id:
+          type: string
+          format: uuid
+        original_payment_id:
+          type: string
+          format: uuid
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+        external_reference:
+          type: string
+          nullable: true
+          maxLength: 128
+        reason:
+          type: string
+          maxLength: 1000
+      required:
+      - amount
+      - original_payment_id
+      - reason
+      - sale_id
     Reorder:
       type: object
       properties:
@@ -5554,6 +6890,58 @@ components:
       - lot_id
       - quantity
       - warehouse_id
+    Return:
+      type: object
+      properties:
+        sale_id:
+          type: string
+          format: uuid
+        sale_line_id:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        restock:
+          type: boolean
+        reason:
+          type: string
+          maxLength: 1000
+      required:
+      - quantity
+      - reason
+      - restock
+      - sale_id
+      - sale_line_id
+    ReturnRead:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        sale_line_id:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+        credit_amount:
+          type: string
+        restock:
+          type: boolean
+        reason:
+          type: string
+        occurred_at:
+          type: string
+          format: date-time
+      required:
+      - credit_amount
+      - id
+      - occurred_at
+      - quantity
+      - reason
+      - restock
+      - sale_line_id
     RoleCodeEnum:
       enum:
       - admin
@@ -5566,6 +6954,235 @@ components:
         * `manager` - manager
         * `staff` - staff
         * `analyst` - analyst
+    SaleAction:
+      type: object
+      properties:
+        sale_id:
+          type: string
+          format: uuid
+      required:
+      - sale_id
+    SaleEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        actor_principal_id:
+          type: string
+          format: uuid
+        request_id:
+          type: string
+          format: uuid
+          nullable: true
+        entity_id:
+          type: string
+          format: uuid
+          nullable: true
+        event_type:
+          type: string
+        occurred_at:
+          type: string
+          format: date-time
+      required:
+      - actor_principal_id
+      - entity_id
+      - event_type
+      - id
+      - occurred_at
+      - request_id
+    SaleLineInput:
+      type: object
+      properties:
+        lot_id:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        reservation_id:
+          type: string
+          format: uuid
+          nullable: true
+        line_discount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+          default: '0.00'
+      required:
+      - lot_id
+      - quantity
+    SaleLineRead:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        line_number:
+          type: integer
+        variant_id:
+          type: string
+          format: uuid
+        lot_id:
+          type: string
+          format: uuid
+        reservation_id:
+          type: string
+          format: uuid
+          nullable: true
+        product_name:
+          type: string
+        variant_name:
+          type: string
+        sku:
+          type: string
+        unit_code:
+          type: string
+        price_revision:
+          type: integer
+        quantity:
+          type: string
+        unit_price:
+          type: string
+        gross_amount:
+          type: string
+        line_discount:
+          type: string
+        allocated_discount:
+          type: string
+        net_amount:
+          type: string
+      required:
+      - allocated_discount
+      - gross_amount
+      - id
+      - line_discount
+      - line_number
+      - lot_id
+      - net_amount
+      - price_revision
+      - product_name
+      - quantity
+      - reservation_id
+      - sku
+      - unit_code
+      - unit_price
+      - variant_id
+      - variant_name
+    SaleRead:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        branch_id:
+          type: string
+          format: uuid
+        warehouse_id:
+          type: string
+          format: uuid
+        customer_id:
+          type: string
+          format: uuid
+          nullable: true
+        status:
+          type: string
+        lifecycle_status:
+          type: string
+        payment_status:
+          type: string
+        return_status:
+          type: string
+        currency_code:
+          type: string
+        gross_amount:
+          type: string
+        line_discount_total:
+          type: string
+        transaction_discount:
+          type: string
+        net_amount:
+          type: string
+        return_credit:
+          type: string
+        net_revenue:
+          type: string
+          nullable: true
+        total_paid:
+          type: string
+        total_refunded:
+          type: string
+        net_received:
+          type: string
+        outstanding_amount:
+          type: string
+        refund_due:
+          type: string
+        receipt_number:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - branch_id
+      - completed_at
+      - created_at
+      - currency_code
+      - customer_id
+      - gross_amount
+      - id
+      - lifecycle_status
+      - line_discount_total
+      - net_amount
+      - net_received
+      - net_revenue
+      - outstanding_amount
+      - payment_status
+      - receipt_number
+      - refund_due
+      - return_credit
+      - return_status
+      - status
+      - total_paid
+      - total_refunded
+      - transaction_discount
+      - warehouse_id
+    SalesCommandResult:
+      type: object
+      properties:
+        command_id:
+          type: string
+          format: uuid
+        replayed:
+          type: boolean
+        sale_id:
+          type: string
+          format: uuid
+        customer_id:
+          type: string
+          format: uuid
+        payment_id:
+          type: string
+          format: uuid
+        return_id:
+          type: string
+          format: uuid
+        refund_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        receipt_number:
+          type: string
+      required:
+      - command_id
+      - replayed
     Settings:
       type: object
       properties:

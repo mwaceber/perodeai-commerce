@@ -97,7 +97,7 @@ jobs:
 
       - name: Run database security regression tests
         run: |
-          bash ./scripts/database/verify_inventory.sh
+          bash ./scripts/database/verify_sales.sh
 
       - name: Provision isolated CI tenants
         run: |
@@ -130,6 +130,7 @@ jobs:
           CI_BUSINESS_TESTS: "1"
           CI_CATALOG_TESTS: "1"
           CI_INVENTORY_TESTS: "1"
+          CI_SALES_TESTS: "1"
 
           CI_OPERATOR_PASSWORD: "day004-ci-operator-only"
           CI_ADMIN_PASSWORD: "day004-ci-admin-only"

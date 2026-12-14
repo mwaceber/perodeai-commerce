@@ -573,3 +573,82 @@ See docs/architecture/ADR-006-inventory-engine.md.
 ### Development milestone
 
 Day 008: Inventory management engine.
+
+## Sales and commercial transaction engine
+
+PerodeAI Commerce connects catalogue pricing,
+physical inventory and commercial transactions
+through an atomic sales engine.
+
+### Commercial capabilities
+
+- Organization- and branch-owned sales.
+- Initial customer registry.
+- Historical product and price snapshots.
+- Line-level and transaction-level discounts.
+- Draft and confirmed transactions.
+- Atomic inventory withdrawal.
+- Reservation-backed checkout.
+- Internal sequential receipt numbering.
+- Mixed and partial payment records.
+- Outstanding balance calculation.
+- Merchandise returns.
+- Controlled monetary refunds.
+- Historical cost of goods sold.
+- Gross-profit reporting.
+- Commercial audit events.
+- Transactional idempotency.
+- Cross-domain reconciliation.
+
+### Sales API
+
+    /api/v1/organizations/{organization_id}/sales/
+
+Every mutation requires an authenticated session,
+CSRF protection and a UUID Idempotency-Key header.
+
+### Database migrations
+
+From backend:
+
+    uv run --locked --env-file .env.migration \
+        python manage.py migrate
+
+### Database security verification
+
+From the repository root:
+
+    ./scripts/database/verify_sales.sh
+
+This includes all previous database security
+and commercial verification suites.
+
+### Development smoke test
+
+With the development backend running:
+
+    python3 scripts/smoke/sales_demo.py
+
+The smoke test creates a separate development
+organization with fictional commercial data.
+
+### Commercial boundaries
+
+Payment records do not independently establish
+payment provider settlement.
+
+Internal receipt references are not certified
+fiscal receipts.
+
+Gross profit is not net business profit.
+
+Full financial accounting and taxation are
+implemented separately.
+
+### Architecture documentation
+
+See docs/architecture/ADR-007-sales-engine.md.
+
+### Development milestone
+
+Day 009: Sales and commercial transaction engine.

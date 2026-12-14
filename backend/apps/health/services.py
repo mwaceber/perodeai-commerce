@@ -138,6 +138,40 @@ def database_is_ready() -> bool:
                         'commerce_inventory.customer_command(uuid,uuid,uuid,uuid,text,jsonb,uuid)'
                     ) IS NOT NULL
 
+                    AND to_regclass(
+                        'commerce_sales.sales'
+                    ) IS NOT NULL
+
+                    AND to_regclass(
+                        'commerce_sales.sale_lines'
+                    ) IS NOT NULL
+
+                    AND to_regclass(
+                        'commerce_sales.payment_entries'
+                    ) IS NOT NULL
+
+                    AND to_regclass(
+                        'commerce_sales.sale_returns'
+                    ) IS NOT NULL
+
+                    AND EXISTS (
+                        SELECT 1
+                        FROM pg_catalog.pg_class AS relation
+                        JOIN pg_catalog.pg_namespace AS namespace
+                          ON namespace.oid = relation.relnamespace
+                        WHERE namespace.nspname = 'commerce_crm'
+                          AND relation.relname = 'customers'
+                          AND relation.relkind IN ('r', 'p')
+                    )
+
+                    AND to_regclass(
+                        'commerce_sales.reconciliation'
+                    ) IS NOT NULL
+
+                    AND to_regprocedure(
+                        'commerce_sales.customer_command(uuid,uuid,uuid,uuid,text,jsonb,uuid)'
+                    ) IS NOT NULL
+
                 """
             )
 
