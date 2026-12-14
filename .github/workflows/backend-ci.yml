@@ -94,7 +94,7 @@ jobs:
 
       - name: Run database security regression tests
         run: |
-          ./scripts/database/verify_catalog.sh
+          bash ./scripts/database/verify_catalog.sh
 
       - name: Provision isolated CI tenants
         run: |

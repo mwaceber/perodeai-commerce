@@ -8,7 +8,7 @@ ROOT_DIR="$(
 
 cd "$ROOT_DIR"
 
-./scripts/database/verify_business.sh
+bash ./scripts/database/verify_business.sh
 
 echo "Running catalogue security verification..."
 

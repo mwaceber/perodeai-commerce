@@ -8,7 +8,7 @@ ROOT_DIR="$(
 
 cd "$ROOT_DIR"
 
-./scripts/database/verify_tenancy.sh
+bash ./scripts/database/verify_tenancy.sh
 
 echo "Running authentication database tests..."
 

@@ -75,14 +75,14 @@ schema-oriented modular architecture.
 
 Initial provisioning for a fresh development database:
 
-    ./scripts/database/bootstrap.sh
+    bash ./scripts/database/bootstrap.sh
 
 Run the bootstrap once, then configure database
 login passwords securely.
 
 ## Database security verification
 
-    ./scripts/database/verify.sh
+    bash ./scripts/database/verify.sh
 
 ## Database security principles
 
@@ -138,7 +138,7 @@ runtime.
 
 Apply once after the Day 002 infrastructure:
 
-    ./scripts/database/migrate_day003.sh
+    bash ./scripts/database/migrate_day003.sh
 
 Configure the tenant operator password securely
 after successful migration.
@@ -147,7 +147,7 @@ after successful migration.
 
 Run the complete foundation and tenancy tests:
 
-    ./scripts/database/verify_tenancy.sh
+    bash ./scripts/database/verify_tenancy.sh
 
 Test fixtures are rolled back after verification.
 
@@ -337,7 +337,7 @@ Use enabled to reactivate an account.
 
 ## Database security verification
 
-    ./scripts/database/verify_auth.sh
+    bash ./scripts/database/verify_auth.sh
 
 ## Authentication maintenance
 
@@ -396,7 +396,7 @@ From backend:
 
 From the repository root:
 
-    ./scripts/database/verify_business.sh
+    bash ./scripts/database/verify_business.sh
 
 This includes the database foundation, tenancy,
 authentication and business management suites.
@@ -464,7 +464,7 @@ See backend/openapi.yaml for the API contracts.
 
 From the repository root:
 
-    ./scripts/database/verify_catalog.sh
+    bash ./scripts/database/verify_catalog.sh
 
 This includes all previous infrastructure,
 tenancy, authentication and business management
