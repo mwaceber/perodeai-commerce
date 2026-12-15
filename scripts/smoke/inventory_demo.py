@@ -58,6 +58,15 @@ def request(
                 else None
             )
 
+    except urllib.error.URLError as exc:
+        raise SystemExit(
+            "Unable to connect to "
+            f"{BASE}. Start the backend with "
+            "'uv run --locked --env-file .env.runtime "
+            "python manage.py runserver 127.0.0.1:8000' "
+            "from the backend directory."
+        ) from exc
+
     except urllib.error.HTTPError as exc:
         print("HTTP failure:", exc.code)
         print(exc.read().decode("utf-8"))

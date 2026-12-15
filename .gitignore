@@ -50,3 +50,6 @@ backend/.mailbox/
 # Restricted operator credentials
 backend/.env.operator
 !backend/.env.operator.example
+
+# Restricted worker credentials
+backend/.env.worker

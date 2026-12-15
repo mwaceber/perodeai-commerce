@@ -11,6 +11,7 @@ from rest_framework.response import Response
 
 from apps.accounts.serializers import ErrorSerializer
 from apps.accounts.views import NoStoreAPIView
+from apps.integrity.transactions import strict_validate
 
 from . import serializers as schemas
 from . import services
@@ -37,7 +38,7 @@ def inventory_command_view(action, serializer_class):
                 {"idempotency_key": ["A valid UUID header is required."]}
             ) from exc
 
-        payload = validated(
+        payload = strict_validate(
             serializer_class,
             request.data,
         )

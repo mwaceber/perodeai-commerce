@@ -652,3 +652,55 @@ See docs/architecture/ADR-007-sales-engine.md.
 ### Development milestone
 
 Day 009: Sales and commercial transaction engine.
+
+## Commercial transaction integrity
+
+Day 010 introduces cross-domain reliability,
+transaction retries, reservation binding,
+linked inventory reversals, transactional
+outbox processing and operational reconciliation.
+
+### Background worker
+
+From backend:
+
+    uv run --locked --env-file .env.worker \
+        python -m apps.integrity.worker
+
+Execute one maintenance cycle:
+
+    uv run --locked --env-file .env.worker \
+        python -m apps.integrity.worker --once
+
+The worker uses its dedicated restricted
+perodeai_worker database role.
+
+### Database verification
+
+From the repository root:
+
+    ./scripts/database/verify_integrity.sh
+
+### Operational report
+
+    sudo docker compose exec -T postgres \
+      psql -X -U perodeai_admin \
+      -d perodeai_commerce \
+      --file=- \
+      < scripts/database/integrity_report.sql
+
+### API benchmark
+
+    python3 -m scripts.benchmarks.commercial_baseline \
+        --samples 30
+
+### Architecture and recovery
+
+See:
+
+- docs/architecture/ADR-008-commercial-integrity.md
+- docs/runbooks/commercial-recovery.md
+
+### Development milestone
+
+Day 010: Commercial transaction integrity.

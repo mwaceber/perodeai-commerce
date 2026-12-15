@@ -28,6 +28,8 @@ jobs:
 
     env:
       CI_OPERATOR_PASSWORD: "day004-ci-operator-only"
+      CI_ADMIN_PASSWORD: "179948a41934cc4e58850b34db7ba17c15c6bc2b"
+      CI_WORKER_PASSWORD: "day010-ci-worker-only"
 
     defaults:
       run:
@@ -86,6 +88,18 @@ jobs:
             --env-file .env.migration \
             python manage.py makemigrations \
             --check --dry-run
+      
+      - name: Provision commercial worker role
+        run: |
+          sudo docker compose exec -T postgres \
+            psql -X \
+            -U perodeai_admin \
+            -d perodeai_commerce \
+            --set=ON_ERROR_STOP=1 \
+            --single-transaction \
+            --set=ci_worker_password="$CI_WORKER_PASSWORD" \
+            --file=- \
+            < infrastructure/postgres/bootstrap/004_worker_role.sql
 
       - name: Apply Django migrations
         working-directory: backend
@@ -97,7 +111,7 @@ jobs:
 
       - name: Run database security regression tests
         run: |
-          bash ./scripts/database/verify_sales.sh
+          bash ./scripts/database/verify_integrity.sh
 
       - name: Provision isolated CI tenants
         run: |
@@ -131,9 +145,11 @@ jobs:
           CI_CATALOG_TESTS: "1"
           CI_INVENTORY_TESTS: "1"
           CI_SALES_TESTS: "1"
+          CI_INTEGRITY_TESTS: "1"
 
           CI_OPERATOR_PASSWORD: "day004-ci-operator-only"
-          CI_ADMIN_PASSWORD: "day004-ci-admin-only"
+          CI_ADMIN_PASSWORD: "179948a41934cc4e58850b34db7ba17c15c6bc2b"
+          CI_WORKER_PASSWORD: "day010-ci-worker-only"
 
         run: |
           uv run --locked \
@@ -144,18 +160,22 @@ jobs:
             --cov-report=term-missing \
             -v
 
+      - name: Verify final commercial integrity
+        run: |
+          ./scripts/database/verify_integrity.sh
+
       - name: Validate OpenAPI specification
         working-directory: backend
         run: |
-          uv run --locked \
-            --env-file .env.runtime \
-            python manage.py spectacular \
-            --api-version v1 \
-            --validate \
-            --fail-on-warn \
-            --file openapi.yaml
+            uv run --locked \
+              --env-file .env.runtime \
+              python manage.py spectacular \
+              --api-version v1 \
+              --validate \
+              --fail-on-warn \
+              --file openapi.yaml
 
-          git diff --exit-code -- openapi.yaml
+            git diff --exit-code -- openapi.yaml
 
       - name: Audit runtime dependencies
         working-directory: backend

@@ -1,4 +1,5 @@
 from apps.accounts.security import request_uuid
+from apps.integrity.transactions import execute_command
 from apps.tenancy.onboarding import (
     actor_arguments,
     encode_payload,
@@ -13,21 +14,28 @@ def sales_command(
     action,
     payload,
 ):
-    return json_call(
-        """
-        SELECT commerce_sales.customer_command(
-            %s, %s, %s, %s,
-            %s, %s::JSONB, %s
-        )::TEXT
+    correlation_id = request_uuid(request)
+
+    parameters = [
+        *actor_arguments(request),
+        organization_id,
+        idempotency_key,
+        action,
+        encode_payload(payload),
+        correlation_id,
+    ]
+
+    return execute_command(
+        domain="sales",
+        action=action,
+        request_id=correlation_id,
+        statement="""
+            SELECT commerce_sales.customer_command(
+                %s, %s, %s, %s,
+                %s, %s::JSONB, %s
+            )::TEXT
         """,
-        [
-            *actor_arguments(request),
-            organization_id,
-            idempotency_key,
-            action,
-            encode_payload(payload),
-            request_uuid(request),
-        ],
+        parameters=parameters,
     )
 
 

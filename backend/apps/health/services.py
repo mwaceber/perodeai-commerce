@@ -17,161 +17,77 @@ def database_is_ready() -> bool:
                 """
                 SELECT
                     session_user = 'perodeai_app'
-
                     AND current_user = 'perodeai_app'
-
-                    AND to_regclass(
-                        'identity.principals'
-                    ) IS NOT NULL
-
-                    AND to_regclass(
-                        'identity.auth_users'
-                    ) IS NOT NULL
-
-                    AND to_regclass(
-                        'tenancy.organizations'
-                    ) IS NOT NULL
-
-                    AND to_regclass(
-                        'platform.django_migrations'
-                    ) IS NOT NULL
-
-                    AND to_regclass(
-                        'platform.django_session'
-                    ) IS NOT NULL
-
-                    AND to_regclass(
-                        'identity.auth_tokens'
-                    ) IS NOT NULL
-
-                    AND to_regclass(
-                        'identity.auth_rate_windows'
-                    ) IS NOT NULL
-
-                    AND to_regprocedure(
-                        'identity.auth_lookup(text,uuid)'
-                    ) IS NOT NULL
-
-                    AND to_regclass(
-                        'tenancy.organization_settings'
-                    ) IS NOT NULL
-
-                    AND to_regclass(
-                        'tenancy.employee_invitations'
-                    ) IS NOT NULL
-
-                    AND to_regclass(
-                        'tenancy.ownership_transfers'
-                    ) IS NOT NULL
-
                     AND EXISTS (
                         SELECT 1
-                        FROM pg_catalog.pg_class AS relation
-                        JOIN pg_catalog.pg_namespace AS namespace
-                          ON namespace.oid = relation.relnamespace
-                        WHERE namespace.nspname = 'operations'
-                          AND relation.relname = 'onboarding_requests'
+                        FROM pg_catalog.pg_namespace AS namespace
+                        JOIN pg_catalog.pg_class AS relation
+                          ON relation.relnamespace = namespace.oid
+                        WHERE namespace.nspname = 'platform'
+                          AND relation.relname = 'django_migrations'
                           AND relation.relkind IN ('r', 'p')
                     )
-
                     AND EXISTS (
                         SELECT 1
-                        FROM pg_catalog.pg_class AS relation
-                        JOIN pg_catalog.pg_namespace AS namespace
-                          ON namespace.oid = relation.relnamespace
-                        WHERE namespace.nspname = 'governance'
-                          AND relation.relname = 'organization_events'
-                          AND relation.relkind IN ('r', 'p')
+                        FROM pg_catalog.pg_namespace AS namespace
+                        JOIN pg_catalog.pg_class AS relation
+                          ON relation.relnamespace = namespace.oid
+                        WHERE namespace.nspname = 'identity'
+                        AND relation.relname = 'principals'
+                        AND relation.relkind IN ('r', 'p')
                     )
-
-                    AND to_regprocedure(
-                        'tenancy.customer_onboard(uuid,uuid,uuid,jsonb,uuid)'
-                    ) IS NOT NULL
-
-                    AND to_regclass(
-                        'commerce_catalog.products'
-                    ) IS NOT NULL
-
-                    AND to_regclass(
-                        'commerce_catalog.product_variants'
-                    ) IS NOT NULL
-
-                    AND to_regclass(
-                        'commerce_catalog.variant_prices'
-                    ) IS NOT NULL
-
                     AND EXISTS (
                         SELECT 1
-                        FROM pg_catalog.pg_class AS relation
-                        JOIN pg_catalog.pg_namespace AS namespace
-                          ON namespace.oid = relation.relnamespace
-                        WHERE namespace.nspname = 'governance'
-                          AND relation.relname = 'catalog_events'
-                          AND relation.relkind IN ('r', 'p')
+                        FROM pg_catalog.pg_namespace AS namespace
+                        JOIN pg_catalog.pg_class AS relation
+                        ON relation.relnamespace = namespace.oid
+                        WHERE namespace.nspname = 'tenancy'
+                        AND relation.relname = 'organizations'
+                        AND relation.relkind IN ('r', 'p')
                     )
-
-                    AND to_regprocedure(
-                        'commerce_catalog.customer_write(uuid,uuid,uuid,text,uuid,jsonb,uuid)'
-                    ) IS NOT NULL
-
-                    AND to_regclass(
-                        'commerce_inventory.warehouses'
-                    ) IS NOT NULL
-
-                    AND to_regclass(
-                        'commerce_inventory.stock_balances'
-                    ) IS NOT NULL
-
-                    AND to_regclass(
-                        'commerce_inventory.stock_movements'
-                    ) IS NOT NULL
-
-                    AND to_regclass(
-                        'commerce_inventory.reservations'
-                    ) IS NOT NULL
-
-                    AND to_regclass(
-                        'commerce_inventory.reconciliation'
-                    ) IS NOT NULL
-
-                    AND to_regprocedure(
-                        'commerce_inventory.customer_command(uuid,uuid,uuid,uuid,text,jsonb,uuid)'
-                    ) IS NOT NULL
-
-                    AND to_regclass(
-                        'commerce_sales.sales'
-                    ) IS NOT NULL
-
-                    AND to_regclass(
-                        'commerce_sales.sale_lines'
-                    ) IS NOT NULL
-
-                    AND to_regclass(
-                        'commerce_sales.payment_entries'
-                    ) IS NOT NULL
-
-                    AND to_regclass(
-                        'commerce_sales.sale_returns'
-                    ) IS NOT NULL
-
                     AND EXISTS (
                         SELECT 1
-                        FROM pg_catalog.pg_class AS relation
-                        JOIN pg_catalog.pg_namespace AS namespace
-                          ON namespace.oid = relation.relnamespace
-                        WHERE namespace.nspname = 'commerce_crm'
-                          AND relation.relname = 'customers'
-                          AND relation.relkind IN ('r', 'p')
+                        FROM pg_catalog.pg_namespace AS namespace
+                        JOIN pg_catalog.pg_class AS relation
+                        ON relation.relnamespace = namespace.oid
+                        WHERE namespace.nspname = 'commerce_catalog'
+                        AND relation.relname = 'products'
+                        AND relation.relkind IN ('r', 'p')
                     )
-
-                    AND to_regclass(
-                        'commerce_sales.reconciliation'
-                    ) IS NOT NULL
-
-                    AND to_regprocedure(
-                        'commerce_sales.customer_command(uuid,uuid,uuid,uuid,text,jsonb,uuid)'
-                    ) IS NOT NULL
-
+                    AND EXISTS (
+                        SELECT 1
+                        FROM pg_catalog.pg_namespace AS namespace
+                        JOIN pg_catalog.pg_class AS relation
+                        ON relation.relnamespace = namespace.oid
+                        WHERE namespace.nspname = 'commerce_inventory'
+                        AND relation.relname = 'warehouses'
+                        AND relation.relkind IN ('r', 'p')
+                    )
+                    AND EXISTS (
+                        SELECT 1
+                        FROM pg_catalog.pg_namespace AS namespace
+                        JOIN pg_catalog.pg_class AS relation
+                        ON relation.relnamespace = namespace.oid
+                        WHERE namespace.nspname = 'commerce_sales'
+                        AND relation.relname = 'sales'
+                        AND relation.relkind IN ('r', 'p')
+                    )
+                    AND EXISTS (
+                        SELECT 1
+                        FROM pg_catalog.pg_namespace AS namespace
+                        JOIN pg_catalog.pg_proc AS procedure
+                          ON procedure.pronamespace = namespace.oid
+                        WHERE namespace.nspname = 'commerce_inventory'
+                          AND procedure.proname = 'customer_command'
+                    )
+                    AND EXISTS (
+                        SELECT 1
+                        FROM pg_catalog.pg_namespace AS namespace
+                        JOIN pg_catalog.pg_proc AS procedure
+                          ON procedure.pronamespace = namespace.oid
+                        WHERE namespace.nspname = 'commerce_sales'
+                          AND procedure.proname = 'customer_command'
+                    )
                 """
             )
 

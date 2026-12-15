@@ -220,6 +220,10 @@ class InventoryResultSerializer(serializers.Serializer):
 
     status = serializers.CharField(required=False)
 
+    original_operation_id = serializers.UUIDField(
+        required=False,
+    )
+
 
 class BalanceSerializer(serializers.Serializer):
     warehouse_id = serializers.UUIDField()
@@ -277,3 +281,11 @@ class ExpiryBatchSerializer(serializers.Serializer):
 
 class ExpiryBatchResultSerializer(serializers.Serializer):
     expired_count = serializers.IntegerField()
+
+
+class InventoryReversalSerializer(serializers.Serializer):
+    original_operation_id = serializers.UUIDField()
+
+    reason = serializers.CharField(
+        max_length=1000,
+    )

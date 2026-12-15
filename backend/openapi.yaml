@@ -3330,6 +3330,69 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/v1/organizations/{organization_id}/inventory/reversals/create/:
+    post:
+      operationId: inventory_correction_reverse
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Inventory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InventoryReversal'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/v1/organizations/{organization_id}/inventory/transfers/:
     post:
       operationId: inventory_transfer
@@ -5844,9 +5907,24 @@ components:
           type: string
         status:
           type: string
+        original_operation_id:
+          type: string
+          format: uuid
       required:
       - operation_id
       - replayed
+    InventoryReversal:
+      type: object
+      properties:
+        original_operation_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          maxLength: 1000
+      required:
+      - original_operation_id
+      - reason
     InvitationAcceptance:
       type: object
       properties:

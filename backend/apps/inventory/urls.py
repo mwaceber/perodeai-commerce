@@ -73,6 +73,11 @@ COMMANDS = [
         "reorder.set",
         s.ReorderSerializer,
     ),
+    (
+        "reversals/create/",
+        "correction.reverse",
+        s.InventoryReversalSerializer,
+    ),
 ]
 
 

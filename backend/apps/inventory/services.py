@@ -1,5 +1,6 @@
 from apps.accounts.repository import scalar
 from apps.accounts.security import request_uuid
+from apps.integrity.transactions import execute_command
 from apps.tenancy.onboarding import (
     actor_arguments,
     encode_payload,
@@ -15,26 +16,48 @@ def inventory_command(
     action,
     payload,
 ):
-    return json_call(
-        """
-        SELECT commerce_inventory.customer_command(
-            %s,
-            %s,
-            %s,
-            %s,
-            %s,
-            %s::JSONB,
-            %s
-        )::TEXT
+    correlation_id = request_uuid(request)
+
+    if action == "correction.reverse":
+        return execute_command(
+            domain="inventory",
+            action=action,
+            request_id=correlation_id,
+            statement="""
+                SELECT commerce_inventory.reverse_operation(
+                    %s, %s, %s, %s, %s, %s, %s
+                )::TEXT
+            """,
+            parameters=[
+                *actor_arguments(request),
+                organization_id,
+                idempotency_key,
+                payload["original_operation_id"],
+                payload["reason"],
+                correlation_id,
+            ],
+        )
+
+    parameters = [
+        *actor_arguments(request),
+        organization_id,
+        idempotency_key,
+        action,
+        encode_payload(payload),
+        correlation_id,
+    ]
+
+    return execute_command(
+        domain="inventory",
+        action=action,
+        request_id=correlation_id,
+        statement="""
+            SELECT commerce_inventory.customer_command(
+                %s, %s, %s, %s,
+                %s, %s::JSONB, %s
+            )::TEXT
         """,
-        [
-            *actor_arguments(request),
-            organization_id,
-            idempotency_key,
-            action,
-            encode_payload(payload),
-            request_uuid(request),
-        ],
+        parameters=parameters,
     )
 
 
