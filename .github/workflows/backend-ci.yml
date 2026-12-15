@@ -111,7 +111,7 @@ jobs:
 
       - name: Run database security regression tests
         run: |
-          bash ./scripts/database/verify_integrity.sh
+          bash ./scripts/database/verify_procurement.sh
 
       - name: Provision isolated CI tenants
         run: |
@@ -146,6 +146,7 @@ jobs:
           CI_INVENTORY_TESTS: "1"
           CI_SALES_TESTS: "1"
           CI_INTEGRITY_TESTS: "1"
+          CI_PROCUREMENT_TESTS: "1"
 
           CI_OPERATOR_PASSWORD: "day004-ci-operator-only"
           CI_ADMIN_PASSWORD: "179948a41934cc4e58850b34db7ba17c15c6bc2b"
@@ -162,7 +163,7 @@ jobs:
 
       - name: Verify final commercial integrity
         run: |
-          ./scripts/database/verify_integrity.sh
+          bash ./scripts/database/verify_procurement.sh
 
       - name: Validate OpenAPI specification
         working-directory: backend

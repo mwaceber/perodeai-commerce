@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     "apps.inventory.apps.InventoryConfig",
     "apps.sales.apps.SalesConfig",
     "apps.integrity.apps.IntegrityConfig",
+    "apps.procurement.apps.ProcurementConfig",
 ]
 
 MIDDLEWARE = [

@@ -88,6 +88,30 @@ def database_is_ready() -> bool:
                         WHERE namespace.nspname = 'commerce_sales'
                           AND procedure.proname = 'customer_command'
                     )
+                    AND to_regclass(
+                        'commerce_procurement.purchase_orders'
+                    ) IS NOT NULL
+                    
+                    AND to_regclass(
+                        'commerce_procurement.purchase_order_lines'
+                    ) IS NOT NULL
+
+                    AND to_regclass(
+                        'commerce_procurement.goods_receipts'
+                    ) IS NOT NULL
+
+                    AND to_regclass(
+                        'commerce_procurement.supplier_invoices'
+                    ) IS NOT NULL
+
+                    AND to_regclass(
+                        'commerce_procurement.reconciliation'
+                    ) IS NOT NULL
+
+                    AND to_regprocedure(
+                        'commerce_procurement.customer_command(uuid,uuid,uuid,uuid,text,jsonb,uuid)'
+                    ) IS NOT NULL
+
                 """
             )
 

@@ -51,6 +51,7 @@ schema-oriented modular architecture.
 - commerce_inventory
 - commerce_finance
 - commerce_crm
+- commerce_procurement
 
 ### Intelligence domains
 
@@ -704,3 +705,53 @@ See:
 ### Development milestone
 
 Day 010: Commercial transaction integrity.
+
+## Procurement and supplier management
+
+PerodeAI Commerce manages supplier purchasing,
+physical deliveries, landed acquisition costs
+and supplier financial obligations.
+
+### Procurement capabilities
+
+- Supplier commercial profiles.
+- Historical supplier quotations.
+- Purchase orders and purchasing approval.
+- Partial and complete goods receipts.
+- Atomic inventory receipt posting.
+- Attributable landed-cost allocation.
+- Matched supplier invoices.
+- Partial and complete supplier payments.
+- Physical purchase returns.
+- Confirmed supplier credits.
+- Outstanding supplier obligations.
+- Supplier performance information.
+- Procurement idempotency.
+- Transactional outbox integration.
+- Cross-domain commercial reconciliation.
+
+### Procurement API
+
+    /api/v1/organizations/{organization_id}/procurement/
+
+Every mutation requires an authenticated session,
+CSRF protection and a UUID Idempotency-Key header.
+
+### Database verification
+
+    ./scripts/database/verify_procurement.sh
+
+### Development smoke test
+
+    python3 scripts/smoke/procurement_demo.py
+
+Use an isolated development organization
+and an empty inventory lot.
+
+### Architecture
+
+See docs/architecture/ADR-009-procurement-engine.md.
+
+### Development milestone
+
+Day 011: Procurement and supplier management.

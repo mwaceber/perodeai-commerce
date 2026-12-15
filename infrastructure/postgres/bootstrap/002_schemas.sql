@@ -28,6 +28,9 @@ CREATE SCHEMA commerce_finance
 CREATE SCHEMA commerce_crm 
     AUTHORIZATION perodeai_owner;
 
+CREATE SCHEMA commerce_procurement
+    AUTHORIZATION perodeai_owner;
+
 
 -- Intelligence domains
 CREATE SCHEMA analytics
@@ -73,6 +76,9 @@ COMMENT ON SCHEMA commerce_finance IS
 
 COMMENT ON SCHEMA commerce_crm IS
     'Customers, suppliers and customer relationships.';
+
+COMMENT ON SCHEMA commerce_procurement IS
+    'Supplier purchasing, receiving and procurement accounting.';
 
 COMMENT ON SCHEMA analytics IS
     'Business metrics and analytical data products.';

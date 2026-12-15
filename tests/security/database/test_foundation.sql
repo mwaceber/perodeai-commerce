@@ -16,6 +16,7 @@ DECLARE
         'commerce_inventory',
         'commerce_finance',
         'commerce_crm',
+        'commerce_procurement',
         'analytics',
         'ml',
         'decisions',
