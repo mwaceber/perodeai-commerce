@@ -546,7 +546,7 @@ From backend:
 
 From the repository root:
 
-    ./scripts/database/verify_inventory.sh
+    bash ./scripts/database/verify_inventory.sh
 
 ### Development inventory smoke test
 
@@ -619,7 +619,7 @@ From backend:
 
 From the repository root:
 
-    ./scripts/database/verify_sales.sh
+    bash ./scripts/database/verify_sales.sh
 
 This includes all previous database security
 and commercial verification suites.
@@ -680,7 +680,7 @@ perodeai_worker database role.
 
 From the repository root:
 
-    ./scripts/database/verify_integrity.sh
+    bash ./scripts/database/verify_integrity.sh
 
 ### Operational report
 
@@ -739,7 +739,7 @@ CSRF protection and a UUID Idempotency-Key header.
 
 ### Database verification
 
-    ./scripts/database/verify_procurement.sh
+    bash ./scripts/database/verify_procurement.sh
 
 ### Development smoke test
 
