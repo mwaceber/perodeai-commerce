@@ -316,6 +316,604 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/v1/organizations/{organization_id}/accounting/accounts/:
+    get:
+      operationId: accounting_read_accounts
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+      - in: query
+        name: offset
+        schema:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          default: 0
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Accounting
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AccountRead'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/accounting/accounts/create/:
+    post:
+      operationId: accounting_account_create
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Accounting
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountCreate'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/accounting/accounts/status/:
+    post:
+      operationId: accounting_account_status
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Accounting
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountStatus'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/accounting/enable/:
+    post:
+      operationId: accounting_enable
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Accounting
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/accounting/journals/:
+    get:
+      operationId: accounting_read_journals
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+      - in: query
+        name: offset
+        schema:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          default: 0
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Accounting
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/JournalRead'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/accounting/journals/post/:
+    post:
+      operationId: accounting_post
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Accounting
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JournalPost'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/accounting/journals/reverse/:
+    post:
+      operationId: accounting_reverse
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Accounting
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JournalReverse'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/accounting/periods/close/:
+    post:
+      operationId: accounting_close
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Accounting
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PeriodClose'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/accounting/settings/:
+    get:
+      operationId: accounting_read_settings
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+      - in: query
+        name: offset
+        schema:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          default: 0
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Accounting
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AccountingSettings'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/accounting/trial-balance/:
+    get:
+      operationId: accounting_read_trial_balance
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+      - in: query
+        name: offset
+        schema:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          default: 0
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Accounting
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TrialBalance'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/v1/organizations/{organization_id}/audit-events/:
     get:
       operationId: organization_audit_events_list
@@ -6926,6 +7524,96 @@ paths:
           description: ''
 components:
   schemas:
+    AccountCreate:
+      type: object
+      properties:
+        code:
+          type: string
+          pattern: ^[A-Z0-9][A-Z0-9._-]{0,23}$
+        name:
+          type: string
+          maxLength: 100
+        classification:
+          $ref: '#/components/schemas/ClassificationEnum'
+        parent_code:
+          type: string
+          pattern: ^[A-Z0-9][A-Z0-9._-]{0,23}$
+      required:
+      - classification
+      - code
+      - name
+    AccountRead:
+      type: object
+      properties:
+        code:
+          type: string
+          pattern: ^[A-Z0-9][A-Z0-9._-]{0,23}$
+        name:
+          type: string
+          maxLength: 100
+        classification:
+          $ref: '#/components/schemas/ClassificationEnum'
+        parent_code:
+          type: string
+          nullable: true
+          pattern: ^[A-Z0-9][A-Z0-9._-]{0,23}$
+        id:
+          type: string
+          format: uuid
+        active:
+          type: boolean
+        system:
+          type: boolean
+      required:
+      - active
+      - classification
+      - code
+      - id
+      - name
+      - parent_code
+      - system
+    AccountStatus:
+      type: object
+      properties:
+        code:
+          type: string
+          pattern: ^[A-Z0-9][A-Z0-9._-]{0,23}$
+        active:
+          type: boolean
+      required:
+      - active
+      - code
+    AccountingResult:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        replayed:
+          type: boolean
+      required:
+      - id
+      - replayed
+    AccountingSettings:
+      type: object
+      properties:
+        organization_id:
+          type: string
+          format: uuid
+        currency:
+          type: string
+        enabled_at:
+          type: string
+          format: date-time
+        closed_through:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - closed_through
+      - currency
+      - enabled_at
+      - organization_id
     ActionEnum:
       enum:
       - accept
@@ -7224,6 +7912,20 @@ components:
       required:
       - is_active
       - name
+    ClassificationEnum:
+      enum:
+      - asset
+      - liability
+      - equity
+      - revenue
+      - expense
+      type: string
+      description: |-
+        * `asset` - asset
+        * `liability` - liability
+        * `equity` - equity
+        * `revenue` - revenue
+        * `expense` - expense
     CompleteSale:
       type: object
       properties:
@@ -7614,6 +8316,109 @@ components:
           default: none
       required:
       - variant_id
+    JournalLine:
+      type: object
+      properties:
+        code:
+          type: string
+          pattern: ^[A-Z0-9][A-Z0-9._-]{0,23}$
+        debit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,24}(?:\.\d{0,6})?$
+          default: '0.000000'
+        credit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,24}(?:\.\d{0,6})?$
+          default: '0.000000'
+      required:
+      - code
+    JournalPost:
+      type: object
+      properties:
+        reference:
+          type: string
+          maxLength: 120
+        posting_date:
+          type: string
+          format: date
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/JournalLine'
+      required:
+      - currency
+      - lines
+      - posting_date
+      - reference
+    JournalRead:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        actor_id:
+          type: string
+          format: uuid
+        request_id:
+          type: string
+          format: uuid
+          nullable: true
+        source:
+          type: string
+        source_id:
+          type: string
+          format: uuid
+        posting_date:
+          type: string
+          format: date
+        posted_at:
+          type: string
+          format: date-time
+        currency:
+          type: string
+        reference:
+          type: string
+        reversal_of:
+          type: string
+          format: uuid
+          nullable: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/JournalLine'
+      required:
+      - actor_id
+      - currency
+      - id
+      - lines
+      - posted_at
+      - posting_date
+      - reference
+      - request_id
+      - reversal_of
+      - source
+      - source_id
+    JournalReverse:
+      type: object
+      properties:
+        journal_id:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          maxLength: 120
+        posting_date:
+          type: string
+          format: date
+      required:
+      - journal_id
+      - posting_date
+      - reference
     LandedExpense:
       type: object
       properties:
@@ -8132,6 +8937,14 @@ components:
       - occurred_at
       - original_payment_id
       - reason
+    PeriodClose:
+      type: object
+      properties:
+        through:
+          type: string
+          format: date
+      required:
+      - through
     PriceCreate:
       type: object
       properties:
@@ -9262,6 +10075,28 @@ components:
       - quantity
       - reason
       - warehouse_id
+    TrialBalance:
+      type: object
+      properties:
+        code:
+          type: string
+          pattern: ^[A-Z0-9][A-Z0-9._-]{0,23}$
+        classification:
+          $ref: '#/components/schemas/ClassificationEnum'
+        debit:
+          type: string
+          format: decimal
+        credit:
+          type: string
+          format: decimal
+        currency:
+          type: string
+      required:
+      - classification
+      - code
+      - credit
+      - currency
+      - debit
     UnitCodeEnum:
       enum:
       - EA

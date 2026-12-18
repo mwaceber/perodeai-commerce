@@ -420,6 +420,8 @@ def test_generated_checkout_conservation(
 
 def test_checkout_rolls_back_when_outbox_fails():
     f = prepare(quantity=10)
+    finance = f"/api/v1/organizations/{f['org']}/accounting/"
+    assert inventory_command(f["owner"], finance, "enable/", {}).status_code == 201
 
     sale = confirmed_sale(f, 2)
 
@@ -475,6 +477,7 @@ def test_checkout_rolls_back_when_outbox_fails():
             )
 
             assert failed.status_code == 409
+            assert f["owner"].get(finance + "journals/").json() == []
 
             assert Decimal(balance(f)["on_hand"]) == 10
 
@@ -535,6 +538,7 @@ def test_checkout_rolls_back_when_outbox_fails():
 
     assert Decimal(balance(f)["on_hand"]) == 8
 
+    assert len(f["owner"].get(finance + "journals/").json()) == 2
     assert_integrity(f)
 
 

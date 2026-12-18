@@ -39,6 +39,10 @@ api_v1_patterns = [
         "organizations/<uuid:organization_id>/procurement/",
         include("apps.procurement.urls"),
     ),
+    path(
+        "organizations/<uuid:organization_id>/accounting/",
+        include("apps.accounting.urls"),
+    ),
 ]
 
 if settings.DEBUG:

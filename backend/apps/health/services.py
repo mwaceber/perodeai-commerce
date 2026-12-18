@@ -88,6 +88,12 @@ def database_is_ready() -> bool:
                         WHERE namespace.nspname = 'commerce_sales'
                           AND procedure.proname = 'customer_command'
                     )
+                    AND to_regclass('commerce_finance.reconciliation') IS NOT NULL
+                    AND has_function_privilege(
+                        current_user,
+                        'commerce_finance.customer_command(uuid,uuid,uuid,uuid,text,jsonb,uuid)',
+                        'EXECUTE'
+                    )
                     AND to_regclass(
                         'commerce_procurement.purchase_orders'
                     ) IS NOT NULL
