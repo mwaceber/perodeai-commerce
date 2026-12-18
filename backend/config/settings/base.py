@@ -31,6 +31,7 @@ INSTALLED_APPS = [
     "apps.integrity.apps.IntegrityConfig",
     "apps.procurement.apps.ProcurementConfig",
     "apps.accounting.apps.AccountingConfig",
+    "apps.insights",
 ]
 
 MIDDLEWARE = [
@@ -109,7 +110,8 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 50,
 }
 
-SPECTACULAR_SETTING = {
+SPECTACULAR_SETTINGS = {
+    "ENUM_NAME_OVERRIDES": {"LanguageCodeEnum": ["en", "sw"]},
     "TITLE": "PerodeAI Commerce API",
     "DESCRIPTION": ("PerodeAI Commerce multi-tenant application API"),
     "VERSION": "1.0.0",

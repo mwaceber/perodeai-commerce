@@ -1,7 +1,8 @@
 openapi: 3.0.3
 info:
-  title: ''
-  version: 0.0.0 (v1)
+  title: PerodeAI Commerce API
+  version: 1.0.0 (v1)
+  description: PerodeAI Commerce multi-tenant application API
 paths:
   /api/v1/auth/activate/:
     post:
@@ -2821,6 +2822,96 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/insights/assistant/:
+    post:
+      operationId: organizations_insights_assistant_create
+      description: Read-only bilingual lookup. No generated SQL, instructions or checkout
+        actions.
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Insights
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductQuery'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantResult'
+          description: ''
+  /api/v1/organizations/{organization_id}/insights/events/:
+    post:
+      operationId: organizations_insights_events_create
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Insights
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelEvent'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventResult'
+          description: ''
+  /api/v1/organizations/{organization_id}/insights/overview/:
+    get:
+      operationId: organizations_insights_overview_retrieve
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Insights
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
           description: ''
   /api/v1/organizations/{organization_id}/inventory/adjustments/:
     post:
@@ -7378,150 +7469,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
-  /api/v1/schema/:
-    get:
-      operationId: schema_retrieve
-      description: |-
-        OpenApi3 schema for this API. Format can be selected via content negotiation.
-
-        - YAML: application/vnd.oai.openapi
-        - JSON: application/vnd.oai.openapi+json
-      parameters:
-      - in: query
-        name: format
-        schema:
-          type: string
-          enum:
-          - json
-          - yaml
-      - in: query
-        name: lang
-        schema:
-          type: string
-          enum:
-          - af
-          - ar
-          - ar-dz
-          - ast
-          - az
-          - be
-          - bg
-          - bn
-          - br
-          - bs
-          - ca
-          - ckb
-          - cs
-          - cy
-          - da
-          - de
-          - dsb
-          - el
-          - en
-          - en-au
-          - en-gb
-          - eo
-          - es
-          - es-ar
-          - es-co
-          - es-mx
-          - es-ni
-          - es-ve
-          - et
-          - eu
-          - fa
-          - fi
-          - fr
-          - fy
-          - ga
-          - gd
-          - gl
-          - he
-          - hi
-          - hr
-          - hsb
-          - hu
-          - hy
-          - ia
-          - id
-          - ig
-          - io
-          - is
-          - it
-          - ja
-          - ka
-          - kab
-          - kk
-          - km
-          - kn
-          - ko
-          - ky
-          - lb
-          - lt
-          - lv
-          - mk
-          - ml
-          - mn
-          - mr
-          - ms
-          - my
-          - nb
-          - ne
-          - nl
-          - nn
-          - os
-          - pa
-          - pl
-          - pt
-          - pt-br
-          - ro
-          - ru
-          - sk
-          - sl
-          - sq
-          - sr
-          - sr-latn
-          - sv
-          - sw
-          - ta
-          - te
-          - tg
-          - th
-          - tk
-          - tr
-          - tt
-          - udm
-          - ug
-          - uk
-          - ur
-          - uz
-          - vi
-          - zh-hans
-          - zh-hant
-      tags:
-      - schema
-      security:
-      - {}
-      responses:
-        '200':
-          content:
-            application/vnd.oai.openapi:
-              schema:
-                type: object
-                additionalProperties: {}
-            application/yaml:
-              schema:
-                type: object
-                additionalProperties: {}
-            application/vnd.oai.openapi+json:
-              schema:
-                type: object
-                additionalProperties: {}
-            application/json:
-              schema:
-                type: object
-                additionalProperties: {}
-          description: ''
 components:
   schemas:
     AccountCreate:
@@ -7659,6 +7606,19 @@ components:
       description: |-
         * `product` - product
         * `variant` - variant
+    AssistantResult:
+      type: object
+      properties:
+        answer:
+          type: string
+        products:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - answer
+      - products
     AttributeDefinition:
       type: object
       properties:
@@ -7912,6 +7872,46 @@ components:
       required:
       - is_active
       - name
+    ChannelEnum:
+      enum:
+      - web
+      - store
+      - whatsapp
+      - social
+      - marketplace
+      type: string
+      description: |-
+        * `web` - web
+        * `store` - store
+        * `whatsapp` - whatsapp
+        * `social` - social
+        * `marketplace` - marketplace
+    ChannelEvent:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/KindEnum'
+        channel:
+          $ref: '#/components/schemas/ChannelEnum'
+        campaign:
+          type: string
+          pattern: ^[A-Z0-9_-]{1,32}$
+        consent:
+          type: boolean
+        sale_id:
+          type: string
+          format: uuid
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,20}(?:\.\d{0,2})?$
+        text:
+          type: string
+          maxLength: 500
+      required:
+      - channel
+      - consent
+      - kind
     ClassificationEnum:
       enum:
       - asset
@@ -8052,6 +8052,17 @@ components:
       - code
       - message
       - request_id
+    EventResult:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        replayed:
+          type: boolean
+      required:
+      - id
+      - replayed
     ExpenseTypeEnum:
       enum:
       - freight
@@ -8419,6 +8430,20 @@ components:
       - journal_id
       - posting_date
       - reference
+    KindEnum:
+      enum:
+      - view
+      - cart
+      - spend
+      - attribution
+      - review
+      type: string
+      description: |-
+        * `view` - view
+        * `cart` - cart
+        * `spend` - spend
+        * `attribution` - attribution
+        * `review` - review
     LandedExpense:
       type: object
       properties:
@@ -9092,6 +9117,19 @@ components:
           default: physical
       required:
       - name
+    ProductQuery:
+      type: object
+      properties:
+        query:
+          type: string
+          maxLength: 100
+          minLength: 2
+        language:
+          allOf:
+          - $ref: '#/components/schemas/LanguageCodeEnum'
+          default: en
+      required:
+      - query
     ProductRead:
       type: object
       properties:

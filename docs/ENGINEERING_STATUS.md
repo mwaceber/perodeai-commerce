@@ -46,3 +46,23 @@ The approved opt-in policy starts when an owner posts an empty JSON object to `/
 - Transfers have no net valuation effect. Other stock changes use a clearing account pending documented reclassification. Free zero-value events produce no journal. Manual corrections use opposite lines linked to the original. Commercial corrections must originate in their domain.
 - No automatic opening balances or historical backfill. Reconcile opening stock, outstanding obligations, customer balances and equity before enabling live books. Have an accountant review the chart, clearing accounts, opening entries and cutover. No foreign exchange or tax treatment is asserted.
 - Before rollout capture and validate a restorable backup, review migration locks and scope preflight, run the same tests on PostgreSQL 16 and confirm alerting. Roll back the application only to a schema-compatible version. Pause writes on any unexplained discrepancy. Never remove posting triggers or reverse committed financial history to recover.
+
+## Nine mandatory intelligence products · local baselines
+
+Ledger and restore verification are in `54e8b16`. Insights are available under `/api/v1/organizations/{id}/insights/` to owners and admins. The first flow and a second isolation regression plus seven unit tests passed on synthetic data. In test_insights_flow.py a verified owner onboards, adds a branch employee, creates stock through purchasing, then accepts a TZS 50,000.25 recorded mobile tender. A rejected overpayment leaves stock and accounting intact. Replay leaves one payment, eight units and TZS 24,000 COGS. The report reflects one customer purchase, one attributed order and a recommendation to gather more history. No payment provider was contacted.
+
+| Product | Tested baseline | Remaining acceptance work |
+| --- | --- | --- |
+| Sales and demand | Previous complete week, units and revenue, rolling held-out MAE | Evaluate by SKU and season against real history and stockout periods. Calibrate intervals. |
+| Retention | Explicit 60-day inactivity flag with no-purchase abstention | Business-specific outcome windows, time-split precision and recall, intervention lift |
+| Segmentation | Recency, frequency, monetary value and descriptive groups | Track cohort changes and outreach consent |
+| Marketing | Recorded campaign spend, explicit single-sale attribution, ROAS and merchandise ROI | Validate attribution and net profitability against independent invoices |
+| Inventory and price | Available stock, trailing cover, current unit margin and hypothetical 5% price change | Validate lead times, stockouts and elasticity. No automatic price changes. |
+| Behavior | Consent-gated view and cart counts without identities | Governed journey sessions and retention windows |
+| Sentiment | Swahili and English keywords, ambiguous or negated reviews abstain, text discarded | Evaluate labeled bilingual samples, topics and complaint recall |
+| Channels and funnels | Campaign and channel totals, inconsistent counts flagged, unattributed orders separate | Reconcile source feeds and measure linked conversions |
+| Shopping assistant | Read-only English and Swahili lookup using a literal product name or SKU, active catalogue, current prices and sellable stock | Shopper authentication, authorized comparisons, conversation and confirmed checkout tools |
+
+GET overview/ returns descriptive-v1, quality flags and explanations. Amounts are strings. Customer, stock and channel lists are limited to 500 each with truncation flags. Forecast features use up to 371 completed local days, zero-fill internal gaps and exclude later returns. Day totals and customer/channel summaries use current net sale positions. Different units and missed uploads can distort aggregate unit counts. Treat every forecast as exploratory. No real-data evaluation, training, drift monitoring or validated accuracy yet.
+
+POST events/ accepts consented views, carts, spend, completed-sale attribution or reviews with an Idempotency-Key. Submit only controlled non-personal campaign codes. POST assistant/ uses no external model or executable instructions. Events and dashboard reads are for authorized organization-wide staff only. The generated API now uses the intended drf-spectacular settings, with no development schema endpoint inside its own contract.

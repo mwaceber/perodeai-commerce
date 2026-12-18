@@ -8,6 +8,9 @@ from rest_framework.permissions import AllowAny
 
 api_v1_patterns = [
     path(
+        "organizations/<uuid:organization_id>/insights/", include("apps.insights.urls")
+    ),
+    path(
         "health/",
         include("apps.health.urls"),
     ),
