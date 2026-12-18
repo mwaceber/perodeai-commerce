@@ -14,9 +14,13 @@ ROOT_DIR="$(
 cd "$ROOT_DIR/backend"
 
 umask 077
+set -o noclobber
+: "${CI_APP_PASSWORD:?}" "${CI_MIGRATOR_PASSWORD:?}"
 
 RUNTIME_SECRET="$(openssl rand -hex 64)"
 MIGRATION_SECRET="$(openssl rand -hex 64)"
+echo "::add-mask::$RUNTIME_SECRET"
+echo "::add-mask::$MIGRATION_SECRET"
 
 cat > .env.runtime <<EOF
 DJANGO_SETTINGS_MODULE=config.settings.development
@@ -25,7 +29,7 @@ DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,testserver
 DB_NAME=perodeai_commerce
 DB_HOST=127.0.0.1
 DB_PORT=5433
-DB_PASSWORD=c6aceae4584e64b8e8e7b9e39ff237605622429b
+DB_PASSWORD=$CI_APP_PASSWORD
 DB_SSLMODE=disable
 LOG_LEVEL=INFO
 EOF
@@ -36,7 +40,7 @@ DJANGO_SECRET_KEY=$MIGRATION_SECRET
 DB_NAME=perodeai_commerce
 DB_HOST=127.0.0.1
 DB_PORT=5433
-DB_PASSWORD=1946f8c341024be6ce13196722bd28d86516d69a
+DB_PASSWORD=$CI_MIGRATOR_PASSWORD
 DB_SSLMODE=disable
 LOG_LEVEL=INFO
 EOF

@@ -62,13 +62,11 @@ def read(f, resource, order=None, client=None):
 
 
 def create_test_supplier(f):
-    # Integration adapter: use the actual Day 007
-    # supplier-create endpoint and required fields.
-
     response = write(
         f["owner"],
-        f"/api/v1/organizations/{f['org']}/catalog/suppliers/",
+        f"/api/v1/organizations/{f['org']}/catalog/suppliers/create/",
         {
+            "code": "SUP-" + uuid4().hex[:8].upper(),
             "name": "Development Supplier " + uuid4().hex[:8],
         },
     )
@@ -102,8 +100,8 @@ def prepare():
     return f
 
 
-def create_order(f, quantity=50, cost="12000.0000"):
-    result = command(
+def submit_order(f, quantity, cost="12000.0000"):
+    return command(
         f,
         "orders/create/",
         {
@@ -120,11 +118,11 @@ def create_order(f, quantity=50, cost="12000.0000"):
         },
     )
 
+
+def create_order(f, quantity=50, cost="12000.0000"):
+    result = submit_order(f, quantity, cost)
     assert result.status_code == 201, result.json()
-
-    order = result.json()["purchase_order_id"]
-
-    return order
+    return result.json()["purchase_order_id"]
 
 
 def placed_order(f, quantity=50, cost="12000.0000"):
@@ -186,6 +184,45 @@ def invoice(f, order, receipt_id, amount):
             "amount": str(amount),
         },
     )
+
+
+def test_fractional_count_order_rejected_before_commit():
+    f = prepare()
+    assert submit_order(f, "0.5").status_code == 400
+    assert read(f, "orders") == []
+    assert_integrity(f)
+
+
+def test_inactive_supplier_blocks_new_commitments_but_allows_existing_receipt():
+    f = prepare()
+    placed = placed_order(f, 1)
+    draft = create_order(f, 1)
+    approved = create_order(f, 1)
+    approval = {"purchase_order_id": approved}
+    assert command(f, "orders/approve/", approval).status_code == 201
+
+    response = write(
+        f["owner"],
+        f"/api/v1/organizations/{f['org']}/catalog/suppliers/{f['supplier']}/",
+        {"name": "Inactive supplier", "is_active": False},
+        method="put",
+    )
+    assert response.status_code == 200
+    quote = {
+        "supplier_id": f["supplier"],
+        "variant_id": f["variant"],
+        "unit_cost": "12000",
+        "minimum_quantity": "1",
+    }
+    assert command(f, "quotes/create/", quote).status_code == 409
+    assert submit_order(f, 1).status_code == 409
+    assert (
+        command(f, "orders/approve/", {"purchase_order_id": draft}).status_code == 409
+    )
+    assert command(f, "orders/place/", approval).status_code == 409
+    assert command(f, "orders/cancel/", approval).status_code == 201
+    assert receive(f, placed, 1).status_code == 201
+    assert_integrity(f)
 
 
 def test_purchase_order_and_partial_receipts():

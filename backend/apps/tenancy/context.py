@@ -35,8 +35,10 @@ def tenant_transaction(
     if connection.settings_dict["USER"] != "perodeai_app":
         raise TenantContextError("Tenant services require the runtime database role.")
 
-    if connection.in_atomic_block:
-        raise TenantContextError("Tenant context requires an outmost transaction.")
+    # With autocommit disabled, atomic() would only release a savepoint
+    # and the caller's transaction would retain the tenant settings.
+    if connection.in_atomic_block or not connection.get_autocommit():
+        raise TenantContextError("Tenant context requires an outermost transaction.")
 
     with transaction.atomic(durable=True):
         with connection.cursor() as cursor:

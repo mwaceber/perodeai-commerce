@@ -53,3 +53,12 @@ backend/.env.operator
 
 # Restricted worker credentials
 backend/.env.worker
+
+# PostgreSQL recovery assets
+*.dump
+*.backup
+*.pgdump
+*.sql.gz
+*.sql.zst
+*.sql.xz
+perodeai-backups/

@@ -14,11 +14,14 @@ ROOT_DIR="$(
 cd "$ROOT_DIR"
 
 umask 077
+set -o noclobber
+: "${CI_ADMIN_PASSWORD:?}" "${CI_APP_PASSWORD:?}" "${CI_MIGRATOR_PASSWORD:?}"
+: "${CI_OPERATOR_PASSWORD:?}"
 
-cat > .env <<'EOF'
+cat > .env <<EOF
 POSTGRES_DB=perodeai_commerce
 POSTGRES_USER=perodeai_admin
-POSTGRES_PASSWORD=179948a41934cc4e58850b34db7ba17c15c6bc2b
+POSTGRES_PASSWORD=$CI_ADMIN_PASSWORD
 POSTGRES_PORT=5433
 EOF
 
@@ -42,15 +45,17 @@ sudo docker compose exec -T postgres \
     -U perodeai_admin \
     -d perodeai_commerce \
     --set=ON_ERROR_STOP=1 \
+    --set=ci_app_password="$CI_APP_PASSWORD" \
+    --set=ci_migrator_password="$CI_MIGRATOR_PASSWORD" \
     --set=ci_operator_password="$CI_OPERATOR_PASSWORD" <<'SQL'
 
 SET password_encryption = 'scram-sha-256';
 
 ALTER ROLE perodeai_app
-    PASSWORD 'c6aceae4584e64b8e8e7b9e39ff237605622429b';
+    PASSWORD :'ci_app_password';
 
 ALTER ROLE perodeai_migrator
-    PASSWORD '1946f8c341024be6ce13196722bd28d86516d69a';
+    PASSWORD :'ci_migrator_password';
 
 ALTER ROLE perodeai_tenant_operator
     PASSWORD :'ci_operator_password';

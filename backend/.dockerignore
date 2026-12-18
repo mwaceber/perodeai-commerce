@@ -1,0 +1,13 @@
+**
+!pyproject.toml
+!uv.lock
+!manage.py
+!apps/
+!apps/**/*.py
+!config/
+!config/**/*.py
+**/.env*
+**/__pycache__/
+**/*.pem
+**/*.key
+**/*.dump

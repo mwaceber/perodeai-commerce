@@ -1,0 +1,9 @@
+[extend]
+useDefault = true
+
+# Even short hard-coded development and CI credentials must fail.
+[[rules]]
+id = "perodeai-static-credential"
+description = "Application secret or database password assigned a literal"
+regex = '''(?im)^[ \t]*(?:export[ \t]+)?(?:DJANGO_SECRET_KEY|DB_PASSWORD|POSTGRES_PASSWORD|EMAIL_HOST_PASSWORD|CI_[A-Z]+_PASSWORD)[ \t]*[=:][ \t]*["']?([^\s$"']+)'''
+secretGroup = 1

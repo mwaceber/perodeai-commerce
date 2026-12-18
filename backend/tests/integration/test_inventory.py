@@ -746,6 +746,47 @@ def test_expired_lot_is_not_sellable():
     assert_reconciled(f)
 
 
+@pytest.mark.parametrize("resource", ["products", "variants"])
+def test_positive_adjustment_cannot_restock_archived_merchandise(resource):
+    f = setup_inventory()
+    owner = f["owner"]
+    catalog = catalog_url(f["org"])
+    assert (
+        change_status(
+            owner, catalog, "products", f["product"], "inactive", 2
+        ).status_code
+        == 200
+    )
+    if resource == "variants":
+        assert (
+            change_status(
+                owner, catalog, resource, f["variant"], "inactive", 2
+            ).status_code
+            == 200
+        )
+    assert (
+        change_status(
+            owner, catalog, resource, f[resource[:-1]], "archived", 3
+        ).status_code
+        == 200
+    )
+    response = command(
+        owner,
+        f["base"],
+        "adjustments/",
+        {
+            "warehouse_id": f["warehouse"],
+            "lot_id": f["lot"],
+            "direction": "increase",
+            "quantity": "1",
+            "unit_cost": "1000",
+            "reason": "Stock count",
+        },
+    )
+    assert response.status_code == 400
+    assert owner.get(f["base"] + "valuation/").json() == []
+
+
 def test_reorder_and_warehouse_lifecycle():
     f = setup_inventory()
 
