@@ -5,7 +5,7 @@ description = "PerodeAI Commerce application backend."
 requires-python = ">=3.13,<3.14"
 
 dependencies = [
-    "django>=5.2,<5.3",
+    "django>=5.2,<6.2",
     "djangorestframework>=3.18.2,<3.19",
     "psycopg[binary]>=3.2,<4",
     "drf-spectacular>=0.28,<0.30",
