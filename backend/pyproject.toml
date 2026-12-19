@@ -8,7 +8,7 @@ dependencies = [
     "django>=5.2,<5.3",
     "djangorestframework>=3.18.2,<3.19",
     "psycopg[binary]>=3.2,<4",
-    "drf-spectacular>=0.28,<0.30",
+    "drf-spectacular>=0.28,<0.31",
     "gunicorn>=23,<27",
     "argon2-cffi>=25.1.0",
 ]
