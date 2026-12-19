@@ -80,3 +80,7 @@ Final fresh run on PostgreSQL 18.7 using Python 3.13 and DRF 3.18.3 passed **230
 ### Next milestone
 
 Build a retry-safe catalogue-to-checkout workflow for the retail workspace, including product setup, stock receipt, customer selection and confirmed tender capture. First add catalogue command replay protection and verify conflicting retries across tenants. Continue with storefront and invoice workflows, governed shopping conversations and real-data evaluation for every baseline. Keep the external payment, regulatory, live database and deployment gates separate. No compliance or predictive reliability claim is warranted.
+
+### Synchronization checkpoint
+
+The workspace and browser regression are in `5fdaa33`, following `dcb44ac`, `54e8b16` and `d3ce64b` on approved main. The staged-index scan passed before every commit. On 19 December, a second scan passed immediately before `git push origin HEAD:refs/heads/main`. The push failed before authentication. HTTPS had no username provider, GitHub CLI had no verified login and SSH host verification failed. No remote update or hosted CI run was confirmed. The GitHub connector can create separate remote commits but cannot publish these exact local Git objects. Resume with an authenticated Git transport, recheck origin/main, scan the index again and use an ordinary fast-forward push. Verify remote SHA and workflow before staging. Do not force or rewrite history.
