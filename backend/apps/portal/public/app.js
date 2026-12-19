@@ -60,6 +60,7 @@ function clearWorkspace() {
 }
 
 function signIn() {
+  byId("access").close();
   clearWorkspace();
   business.replaceChildren();
   pending = null;
@@ -75,7 +76,9 @@ async function organizations() {
   business.replaceChildren();
   for (const org of list) {
     if (["owner", "admin"].includes(org.role_code)) {
-      business.add(new Option(org.display_name, org.organization_id));
+      const option = new Option(org.display_name, org.organization_id);
+      option.dataset.role = org.role_code;
+      business.add(option);
     }
   }
   byId("session").hidden = false;
@@ -113,6 +116,57 @@ submit("login", async (data) => {
   }
   await organizations();
 });
+
+// Single-use account tokens never enter the retail command register or storage.
+const access = byId("access");
+const accessForm = byId("access-form");
+function accessDialog(activation) {
+  const action = activation ? "Activate account" : "Join business";
+  accessForm.reset();
+  byId("access-feedback").textContent = "";
+  byId("access-title").textContent = byId("access-submit").textContent = action;
+  byId("access-help").textContent = activation
+    ? "Use the activation email first. Then sign in and join with the separate membership invitation."
+    : "Sign in with the invited email address. Only accept an invitation from a business you recognize.";
+  byId("access-token-label").textContent = activation ? "Activation token" : "Membership invitation token";
+  accessForm.elements.password.disabled = byId("activation-password").hidden = !activation;
+  access.showModal();
+  accessForm.elements.token.focus();
+}
+byId("start-activation").onclick = () => accessDialog(true);
+byId("join-business").onclick = () => accessDialog(false);
+byId("access-close").onclick = () => access.close();
+access.onclose = () => accessForm.reset();
+access.oncancel = e => { if (byId("access-submit").disabled) e.preventDefault(); };
+accessForm.onsubmit = async e => {
+  e.preventDefault();
+  if (byId("access-submit").disabled) return;
+  const activation = !accessForm.elements.password.disabled;
+  byId("access-close").disabled = byId("access-submit").disabled = true;
+  byId("access-feedback").textContent = "";
+  try {
+    await api(activation ? "auth/activate/" : "organizations/invitations/accept/",
+      Object.fromEntries(new FormData(accessForm)));
+  } catch (error) {
+    byId("access-feedback").textContent = error.message === "429" ? "Please wait before trying again." :
+      error.message === "400" ? "Check the token and account. The token may have expired or already been used." :
+      "Result uncertain. Close and sign in again to check your account before retrying.";
+    return;
+  } finally {
+    accessForm.reset();
+    byId("access-close").disabled = byId("access-submit").disabled = false;
+  }
+  access.close();
+  if (activation) {
+    notice.textContent = "Account activated. Sign in to accept your invitation.";
+    byId("login").elements.email.focus();
+  } else {
+    try {
+      await organizations();
+      notice.textContent = "Invitation accepted. " + notice.textContent;
+    } catch { notice.textContent = "Invitation accepted. Sign in again to refresh your memberships."; }
+  }
+};
 
 submit("onboard", async (data, ticket) => {
   const payload = {...data, business_type: "retail", base_currency: "TZS", timezone: "Africa/Dar_es_Salaam"};

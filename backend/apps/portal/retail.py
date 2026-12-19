@@ -34,7 +34,10 @@ from apps.sales.serializers import (
     PaymentInputSerializer,
     PositiveAmountField,
 )
+from apps.tenancy import onboarding
 from apps.tenancy.onboarding import actor_arguments, encode_payload, json_call
+
+from .operations import COMMANDS, Register
 
 
 class RetailProductSerializer(s.Serializer):
@@ -243,7 +246,30 @@ class ReviewedCreditSerializer(ReviewedBalance, SupplierCreditSerializer):
     pass
 
 
+class CustomerInvoice(s.Serializer):
+    customer_id = s.UUIDField()
+    warehouse_id = s.UUIDField()
+    total = PositiveAmountField()
+    lines = RetailLineSerializer(many=True, min_length=1, max_length=100)
+
+    def validate_lines(self, lines):
+        if len({r["lot_id"] for r in lines}) != len(lines):
+            raise ValidationError("Consolidate duplicate lots.")
+        return lines
+
+
 class RetailResultSerializer(s.Serializer):
+    supplier_id = s.UUIDField(required=False)
+    customer_id = s.UUIDField(required=False)
+    revision = s.IntegerField(required=False)
+    branch_id = s.UUIDField(required=False)
+    principal_id = s.UUIDField(required=False)
+    invitation_id = s.UUIDField(required=False)
+    return_id = s.UUIDField(required=False)
+    refund_id = s.UUIDField(required=False)
+    status = s.CharField(required=False)
+    counted = s.CharField(required=False)
+    variance = s.CharField(required=False)
     action = s.CharField()
     committed = s.BooleanField()
     replayed = s.BooleanField()
@@ -270,12 +296,15 @@ class ResolveSerializer(s.Serializer):
     """Return the committed outcome, or close an unseen key against late delivery."""
 
 
-def endpoint(action, serializer, *, operation=None):
+def endpoint(action, serializer, *, operation=None, commercial=False):
     statement = (
         "SELECT platform.payable_command(%s,%s,%s,%s,%s,%s,%s::jsonb)::text"
         if action in {"invoice", "supplier_payment", "supplier_credit"}
         else "SELECT platform.retail_command(%s,%s,%s,%s,%s,%s,%s::jsonb)::text"
     )
+
+    if commercial:
+        statement = "SELECT platform.operations_command(%s,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb)::text"
 
     class RetailView(NoStoreAPIView):
         parser_classes = [AccountingJSONParser]
@@ -318,6 +347,13 @@ def endpoint(action, serializer, *, operation=None):
                 raise PermissionDenied("Account changed. Sign in again.")
             payload = strict_validate(serializer, request.data)
             correlation = request_uuid(request)
+            extra = []
+            if commercial:
+                credentials = {}
+                if action == "invite":
+                    tokens = onboarding.prepare_invitation(request)
+                    credentials = onboarding.invitation_credentials(tokens)
+                extra.append(encode_payload(credentials))
             result = execute_command(
                 domain="retail",
                 action=action,
@@ -330,8 +366,12 @@ def endpoint(action, serializer, *, operation=None):
                     key,
                     action,
                     encode_payload(payload),
+                    *extra,
                 ],
             )
+            if action == "invite" and not result["replayed"]:
+                onboarding.send_invitation(payload["email"], tokens, result)
+                result.pop("activation_required", None)
             return Response(
                 result, status=200 if result["replayed"] or action == "resolve" else 201
             )
@@ -356,3 +396,15 @@ urlpatterns = [
     path("checkout/", endpoint("checkout", RetailCheckoutSerializer)),
     path("resolve/", endpoint("resolve", ResolveSerializer)),
 ]
+
+
+urlpatterns.append(path("register/", Register.as_view()))
+for name, contract in {**COMMANDS, "customer_invoice": CustomerInvoice}.items():
+    reviewed = type(
+        "Reviewed" + name.title().replace("_", "") + "Serializer",
+        (ConfirmedReview, contract),
+        {},
+    )
+    urlpatterns.append(
+        path(f"operations/{name}/", endpoint(name, reviewed, commercial=True))
+    )

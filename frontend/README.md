@@ -7,7 +7,7 @@ The shell contains no business data. It uses the existing session, obtains a
 CSRF token for writes and clears old figures before changing businesses.
 Requests from a previous view cannot repopulate the next view.
 
-The login page is for activated accounts. A first-time owner can create a
+The login page includes activation for invited employees. A first-time owner can create a
 Tanzanian retail business and its first branch. Owners and admins see today's
 sales and gross profit, the past seven complete local days, stock, customer
 activity, campaign performance, feedback, the trial balance and bilingual
@@ -93,3 +93,20 @@ Also check `node --check backend/apps/portal/public/retail.js`. The opt-in
 browser regression recovers a partial order receipt, creates a location and
 product, receives stock, searches for a customer, and recovers a split cash and
 mobile money sale after a simulated lost response and browser reload.
+
+## Commercial operations
+
+The owner/admin workspace exposes six additional panels. Select the business first, then an activity. Review the selected record before confirming. The write controls share the recovery mechanism above. If the server rejects a stale review, reopen the activity and check the latest records. Never repeat a physical movement or send money to resolve a browser timeout.
+
+| Panel | How to use it |
+| --- | --- |
+| Purchasing | Add a supplier with terms and lead time. To pause new orders, turn off purchasing. Create a draft by selecting a supplier and warehouse, then add each product and cost. Review the lines before approving. Submit to the supplier separately and mark placed. Use **Receive order** for deliveries. Return goods by delivery and lot. Post the corresponding credit note under **Supplier bills** when received. |
+| Customers | Add or edit a customer and a unique external reference. Check completed purchases, net sales, last visit and amount due. Record voluntary membership only with consent. Clear membership to withdraw. The program tracks visits and membership without issuing points, discounts or marketing authorization. |
+| Team & branches | Create or edit locations, invite employees, cancel pending invitations, inspect permissions, assign roles and select permitted branches. Revocation removes assignments. Admins cannot appoint other admins. Ownership transfer remains separate. Invitations go to the configured email service after commit. If delivery fails, check the pending invitation, cancel it and invite again. New employees select **Activate invited account** with their activation token, then sign in and choose **Join business** with the separate membership token. Existing accounts skip activation. Tokens are single use. If the response is lost, sign in again to check the account before retrying. The management workspace is limited to owners and admins. |
+| Manage stock | Select a warehouse and lot. A physical count includes reserved quantity. Review the variance before posting. Additional units require a cost. Shortages use inventory valuation. Count history includes unchanged counts. Adjustments and transfers require a reason. |
+| Customer invoices | For an unpaid sale select a named customer and choose **Invoice a named customer for later payment** in **New sale**. This completes the sale and deducts stock immediately. Find the invoice to print it, collect verified partial or full payments, record returns and restock only sellable goods. Record a refund against the original payment after funds have been returned. Receivable and refund totals cover every matching invoice. |
+| Financial reports | Select a date range to view income, period debits and credits, cash and settlement movements or the balance sheet at the end of the period. Inspect posted journal lines separately. Balance sheet equity includes cumulative earnings. Cash movements include card clearing. The reports cover posted entries from the opt-in accounting cutover. Check opening balances and provider statements independently. |
+
+Customer invoices use the existing sales receipt number. The printable view uses current customer details. It is a commercial record with no fiscal certification. Payment and refund actions record operator-confirmed funds. They never initiate a transfer. Printing uses the browser's print dialog.
+
+The API adds POST `retail/register/` for authorized reads and POST `retail/operations/{action}/` for writes. See `backend/openapi.yaml` for the allowed actions and fields. Supply a UUID Idempotency-Key and `confirmed: true`. Keep the original normalized payload, including any timestamps, revisions, amounts and order-line sequence for retries. Session, CSRF and actor binding apply. Run `node --check backend/apps/portal/public/operations.js` alongside the other script checks.

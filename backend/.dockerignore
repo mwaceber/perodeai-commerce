@@ -9,6 +9,7 @@
 !apps/portal/public/app.css
 !apps/portal/public/app.js
 !apps/portal/public/retail.js
+!apps/portal/public/operations.js
 !apps/portal/public/payables.js
 !config/
 !config/**/*.py

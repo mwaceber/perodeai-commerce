@@ -126,3 +126,22 @@ fieldset { margin: 0; border: 0; padding: 0 }
 #bill-review details { background: var(--paper); padding: .7rem; border-radius: .65rem }
 #bill-review summary { cursor: pointer; color: var(--pine); font-weight: 650 }
 #bill-review small { display: block; padding-top: .5rem }
+#operation-content, .op-group { display: grid; min-width: 0; gap: .85rem; overflow-wrap: anywhere }
+.op-group:empty { display: none }
+.op-group .op-group { padding-top: .6rem; border-top: 1px solid var(--line) }
+.op-group > strong { color: var(--pine) }
+.op-group small { display: block; font-size: .91rem }
+.op-group details { padding: .75rem; background: var(--paper); border-radius: .7rem }
+.op-group summary { cursor: pointer; font-weight: 650 }
+.op-group button.quiet { justify-self: start; padding: .45rem .9rem }
+@media print {
+  body:has(.printable) > :not(dialog), dialog:has(.printable) > :not(form),
+  dialog:has(.printable) form :is(label,button,#task-error), dialog:has(.printable) form small:not(.printable *) { display: none !important }
+  dialog:has(.printable) { position: static; width: 100%; max-height: none; overflow: visible; padding: 0 }
+  dialog::backdrop { background: transparent }
+  .printable { break-inside: auto }
+}
+
+#access-form { display: grid; gap: 1rem }
+#session { flex-wrap: wrap }
+#access-feedback { color: #8a2f0d }

@@ -6,6 +6,7 @@
   <title>PerodeAI Commerce</title>
   <link rel="stylesheet" href="/workspace/app.css">
   <script defer src="/workspace/payables.js"></script>
+  <script defer src="/workspace/operations.js"></script>
   <script defer src="/workspace/retail.js"></script>
   <script defer src="/workspace/app.js"></script>
 </head>
@@ -20,6 +21,7 @@
   </a>
   <div id="session" hidden>
     <select aria-label="Business" id="business"></select>
+    <button id="join-business" class="quiet">Join business</button>
     <button id="logout" class="quiet">Sign out</button>
   </div>
 </header>
@@ -50,6 +52,7 @@
       <label>Email address<input type="email" name="email" autocomplete="username" required maxlength="254"></label>
       <label>Password<input type="password" name="password" autocomplete="current-password" required maxlength="128"></label>
       <button>Sign in →</button>
+      <button type="button" id="start-activation" class="quiet">Activate invited account</button>
     </form>
   </section>
   <form id="onboard" hidden method="post">
@@ -70,6 +73,12 @@
       <button data-task="supplier-receipts" class="quiet">Receive order</button>
       <button data-task="payables" class="quiet">Supplier bills</button>
       <button data-task="warehouses" class="quiet">Add warehouse</button>
+      <button data-task="purchasing" class="quiet">Purchasing</button>
+      <button data-task="customers" class="quiet">Customers</button>
+      <button data-task="inventory" class="quiet">Manage stock</button>
+      <button data-task="invoices" class="quiet">Customer invoices</button>
+      <button data-task="team" class="quiet">Team &amp; branches</button>
+      <button data-task="reports" class="quiet">Financial reports</button>
       <button id="resolve" hidden>Check previous request</button>
       <span id="outcome" role="status"></span>
     </div>
@@ -98,6 +107,16 @@
   </section>
   <noscript>Enable JavaScript to open your workspace.</noscript>
 </main>
+<dialog id="access" aria-labelledby="access-title">
+  <div class="top"><h2 id="access-title"></h2><button id="access-close" class="quiet" type="button">Close</button></div>
+  <p id="access-help"></p>
+  <form method="post" id="access-form" autocomplete="off">
+    <label><span id="access-token-label"></span><input name="token" type="password" autocomplete="off" minlength="43" maxlength="43" required></label>
+    <label id="activation-password">New password (at least 15 characters)<input type="password" name="password" autocomplete="new-password" minlength="15" maxlength="128" required></label>
+    <button type="submit" id="access-submit"></button>
+  </form>
+  <p id="access-feedback" role="alert"></p>
+</dialog>
 <dialog id="retail" aria-labelledby="task-title">
   <div class="top"><h2 id="task-title"></h2><button type="button" id="dismiss" class="quiet">Close</button></div>
   <p id="task-note"></p>
@@ -170,6 +189,11 @@
         <label class="check"><input name="bill_confirmed" type="checkbox" required><span id="bill-confirm-label"></span></label>
       </div>
     </fieldset>
+    <fieldset id="operations-fields" hidden disabled>
+      <label>Activity<select id="operation"></select></label>
+      <div id="operation-content"></div>
+      <label class="check" id="operation-check" hidden><input type="checkbox" id="operation-confirm" required><span></span></label>
+    </fieldset>
     <fieldset id="checkout-fields" hidden disabled>
       <div id="cart"></div>
       <strong id="total" aria-live="polite"></strong>
@@ -178,10 +202,11 @@
       <label>Customer<select name="customer_id"></select></label>
       <small id="customers-status" role="status"></small>
       <button type="button" class="quiet" id="customers-more" hidden>More customers</button>
+      <label class="check"><input type="checkbox" name="on_account"> Invoice a named customer for later payment</label>
       <div id="payments"></div>
       <button type="button" class="quiet" id="split">Split payment</button>
       <strong id="balance" role="status"></strong>
-      <label class="check"><input name="confirmed" type="checkbox" required> I have verified receipt of the full amount.</label>
+      <label class="check"><input name="confirmed" type="checkbox" required><span id="checkout-confirm">I have verified receipt of the full amount.</span></label>
     </fieldset>
     <p id="task-error" role="alert"></p>
     <button id="save" type="submit"></button>

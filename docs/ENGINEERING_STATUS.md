@@ -1,6 +1,6 @@
 # Engineering status · 19 December 2026
 
-See [the latest supplier milestone](#supplier-invoices-and-payable-reconciliation) and [remaining release milestones](#remaining-release-milestones) for the current position. Earlier entries record the evidence and limits at each checkpoint.
+See [the commercial operations milestone](#commercial-operations-workspace) and [remaining release milestones](#remaining-release-milestones) for the current position. Earlier entries record the evidence and limits at each checkpoint.
 
 ## Recovery and release gates
 
@@ -138,15 +138,42 @@ From `backend/`, `python -m pytest -q tests/integration/test_retail.py tests/int
 
 `ruff check .`, `ruff format --check .`, Node syntax checks for app.js, retail.js and payables.js, Django system checks and migration drift passed. Validated OpenAPI generation with warnings fatal matched `backend/openapi.yaml` byte for byte. All nine SQL security suites and `scripts/database/restore_checks.sql` passed. Commercial integrity and finance reconciliation each returned zero findings. The synthetic restore drill verified 78 tables, 41 journals and role grants in 1.9 s. Both test clusters stopped. The publishing checks are `git diff --cached --check`, the full index scan via `python3 scripts/ci/scan_secrets.py`, a fast-forward push to main and hosted CI verification on the pushed SHA.
 
+## Commercial operations workspace
+
+19 December 2026. The prior supplier billing release `49999ee` passed [hosted PostgreSQL 16 CI](https://github.com/mwaceber/perodeai-commerce/actions/runs/50440050507). The [workspace guide](../frontend/README.md#commercial-operations) covers the owner/admin panels and their operating limits.
+
+| Area | Implemented and locally exercised |
+| --- | --- |
+| Purchasing | Supplier contacts, active status and terms, product selection, multi-line draft orders, approval, placement, cancellation, short close and physical supplier returns. The existing receipt and credit note screens remain separate from physical returns. |
+| Customers | Create and edit customer records, opt in or withdraw loyalty membership, review purchase count, last purchase, spend and amount due. Membership changes are versioned. No monetary reward, automatic discount or marketing consent is inferred. |
+| People | Branch creation and editing, email invitations, cancellation, employee role and scope changes, membership revocation, role permission lists, activation and invitation acceptance. Permissions continue to use the existing role model. Staff and analysts have no general owner dashboard access. |
+| Inventory | Transfers, valuation-aware adjustments, physical lot counts and count history. A reviewed change in on-hand stock rejects the submission. Matching counts create an audit record without a stock movement. |
+| Sales | Customer-specific, unpaid completed sales, printable commercial invoices, receivables and refund lists, partial collections, restocking decisions and refunds against original tenders. A conflicting price or position stops posting. No payment processing, tax computation, interest policy or fiscal certification. |
+| Accounting | Period income and trial movements, balance sheet through a selected date, cash and settlement movements and drill-down journal lines. Statements cover posted books only. The cash view includes clearing and is for operational reconciliation. |
+
+### Transaction and deployment notes
+
+- `portal.0004_operations` adds an immutable tenant-scoped customer review history and restricted read/write functions. It widens the existing command check after validating the superset. All prior keys and results remain. Review migration lock duration on a backed-up staging copy. The recovered database was never used.
+- `retail/register/` and 22 write paths under `retail/operations/` are documented in OpenAPI. Comparing the generated contract to the parent found 23 added paths and all 146 prior paths and methods retained. The commercial writes share the retail actor, tenant and UUID namespace, require review confirmation and use the same resolver. Preserve pending keys and schema on application rollback. Resolve in-flight work with a compatible client before disabling the new entry points.
+- Only a newly committed invitation triggers email delivery. One-time credentials stay outside the replay result. A provider failure after commit requires checking pending invitations and cancelling and reissuing if necessary. Activation and membership acceptance retain the existing single-use token semantics. No external mail service, provider or recovered database was contacted.
+- No new credit terms are imposed. Choosing invoice on account completes a sale to a named customer with no initial tender. Stock and opt-in accounting post through the sales engine. The invoice uses the receipt number and current customer details. Production still requires provider reconciliation, regulatory review and supervised cutover.
+
+### Commercial verification
+
+On a fresh isolated PostgreSQL 18.7 cluster, `python -m pytest -q --tb=short` passed **242 tests in 120.91 s**. The 375 px Chromium flow recovered a lost supplier response, created and approved an order, received stock, returned goods, counted a lot, enrolled a customer, added a branch, issued an unpaid invoice, collected it, returned and refunded it and opened statements and journals. Separate integration tests cover concurrent commands, stale counts, replay seals, duplicate invitation suppression in the memory email backend, cross-tenant denial and accounting reconciliation.
+
+`ruff check .`, `ruff format --check .` (164 files), `node --check` on all workspace scripts, Django system checks, migration drift and OpenAPI validation with byte comparison passed. Nine SQL security suites and restore checks passed. Both discrepancy queries found zero rows. The synthetic restore drill verified 79 tables, 45 journals, role grants and reconciliation in 3.5 seconds. The test and restore clusters stopped.
+
+After adding invitation activation and acceptance, `python -m pytest -q tests/integration/test_workspace_browser.py tests/unit/test_portal.py` passed **2 tests in 32.86 s** on the isolated fixture. The browser created an invitation, activated a synthetic account and joined the intended organization. No live email or provider verification is implied. Local verification covers implementation and automated tests. Staging and production remain unverified.
+
 ## Remaining release milestones
 
 The Days 001–011 audit, opt-in ledger and representative commercial workflows have tested foundations. Stage A recovery still needs independent proof using an approved backup. Stages D–G have partial implementations. Staging and production remain unverified. The following sequence groups the remaining blueprint work by dependency, with acceptance evidence for each milestone.
 
 | Stage | Remaining milestone | Evidence required |
 | --- | --- | --- |
-| D, G | **Next – complete the purchase lifecycle** | Set up suppliers, create and approve orders, receive, return, credit and settle from the workspace. Reconcile supplier statements, amounts recoverable and accounts payable with the ledger. |
-| D, G | Complete customer and staff workflows | Manage roles, branches, catalogue changes, stock movements, customer records, invoices, returns, refunds, receivables and period reports. Show role restrictions, audit history and reconciled balances after retries. |
-| D | Storefront, order and campaign services | Tenant storefronts, carts, fulfillment, campaign management, consented events, attribution and administration work through versioned APIs. Test cancellation, delayed delivery and duplicate submissions. |
+| D, G | Commercial pilot and role coverage | Validate the new operations against real staff responsibilities, branch-scoped workspaces, catalogue editing, opening balances, statement imports and provider evidence. Obtain business approval before introducing monetary loyalty benefits. |
+| D | **Next – storefront, order and campaign services** | Tenant storefronts, carts, fulfillment, campaign management, consented events, attribution and administration work through versioned APIs. Test cancellation, delayed delivery and duplicate submissions. |
 | D, F | Tanzanian payments and governance | Validate provider callbacks and settlement, reversals, cash and bank matching, TZS rounding and invoice rules. Verify applicable fiscal, privacy and data-retention obligations before claiming compliance. Review opening balances and accounting cutover with the owner and accountant. |
 | E | Qualify all nine intelligence products | Complete each row in [the product matrix](#nine-mandatory-intelligence-products--local-baselines). Validate data quality, consent and tenant-specific features. Compare versioned baselines on appropriate real holdouts, backtest time series, report uncertainty, monitor drift and cost, define retraining and retain transparent low-data fallbacks. Require approval for business actions. |
 | F | Harden deployment and recovery | Verify isolation, encryption, secrets, retention, redaction, private networking, TLS, capacity, CI/CD, metrics and alerts. Demonstrate automated backups, an approved independent restore, rollback and incident response within agreed recovery targets on affordable infrastructure. |

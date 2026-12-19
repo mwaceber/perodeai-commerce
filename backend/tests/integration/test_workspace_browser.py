@@ -9,9 +9,11 @@ from contextlib import contextmanager
 from datetime import date, timedelta
 from decimal import Decimal
 from urllib.request import ProxyHandler, Request, build_opener
+from uuid import uuid4
 from wsgiref.simple_server import WSGIRequestHandler, make_server
 
 import pytest
+from django.core import mail
 from django.core.wsgi import get_wsgi_application
 from django.test import override_settings
 
@@ -97,7 +99,9 @@ def browser():
         driver.wait(timeout=5)
 
 
-@override_settings(DEBUG=False)
+@override_settings(
+    DEBUG=False, EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend"
+)
 def test_owner_workspace_switches_without_retaining_previous_business():
     fixture = sales.prepare()
     owner = fixture["owner"]
@@ -443,6 +447,198 @@ def test_owner_workspace_switches_without_retaining_previous_business():
                 "cash": Decimal("468.25"),
                 "mobile_money": Decimal("2000"),
             }
+
+            # Drive each new commercial panel with the same 375 px browser.
+            def choose(name, index=1):
+                wait_for(
+                    f"document.getElementById('op-{name}')?.options.length>{index}"
+                )
+                js(
+                    """
+                    const node=document.getElementById('op-'+arguments[0]);
+                    node.selectedIndex=arguments[1];
+                    node.dispatchEvent(new Event('change',{bubbles:true}));
+                """,
+                    name,
+                    index,
+                )
+
+            def post_operation(expected):
+                assert js(
+                    "const d=document.getElementById('retail');return d.scrollWidth<=d.clientWidth"
+                )
+                js("document.getElementById('operation-confirm').click()")
+                save(expected)
+
+            def close_form():
+                js("document.getElementById('dismiss').click()")
+
+            open_form("purchasing")
+            fields(**{"op-code": "SUP1", "op-name": "Coffee Farm"})
+            js("""
+                const original=window.fetch;
+                window.fetch=async (...args)=>{
+                    const response=await original(...args);
+                    if(args[0].endsWith('/operations/supplier_create/') && response.status===201)
+                        throw new TypeError('Simulated loss');
+                    return response;
+                };
+                document.getElementById('operation-confirm').click();
+                document.getElementById('task-form').requestSubmit();
+            """)
+            wait_for("!document.getElementById('recovery').hidden")
+            js("document.getElementById('check-result').click()")
+            wait_for(
+                "document.getElementById('outcome').textContent.includes('Supplier added')"
+            )
+            open_form("purchasing")
+            fields(operation="order_create")
+            choose("suppliers")
+            choose("warehouse")
+            fields(**{"op-delivery": (date.today() + timedelta(days=3)).isoformat()})
+            choose("variants")
+            fields(**{"op-quantity": "4", "op-cost": "500"})
+            js(
+                "[...document.querySelectorAll('#operation-content button')].find(b=>b.textContent==='Add line').click()"
+            )
+            post_operation("Draft created")
+            for step, outcome in [
+                ("approve", "Order approved"),
+                ("place", "Order marked as placed"),
+            ]:
+                open_form("purchasing")
+                fields(operation="orders")
+                choose("orders")
+                wait_for("document.getElementById('op-decision')")
+                fields(**{"op-decision": step})
+                post_operation(outcome)
+            open_form("supplier-receipts")
+            fields(
+                purchase_order_id=js(
+                    "return document.querySelector('[name=purchase_order_id]').options[1].value"
+                )
+            )
+            wait_for("document.querySelector('#order-lines input')")
+            js("document.querySelector('#order-lines input').value='4'")
+            fields(delivery_reference="REC-20")
+            save("Delivery received")
+            open_form("purchasing")
+            fields(operation="purchase_return")
+            choose("deliveries")
+            fields(**{"op-quantity": "1", "op-reason": "Broken pack"})
+            post_operation("Goods returned")
+            open_form("inventory")
+            choose("warehouse")
+            choose("stock")
+            fields(**{"op-quantity": "4", "op-reason": "Morning count"})
+            wait_for(
+                "document.getElementById('operation-content').textContent.includes('Variance -1')"
+            )
+            post_operation("Count recorded")
+            open_form("customers")
+            fields(**{"op-name": "Loyal buyer", "op-reference": "MEMBER-1"})
+            js("document.getElementById('op-enrolled').click()")
+            post_operation("Customer added")
+            open_form("customers")
+            fields(operation="customer_edit")
+            wait_for(
+                "document.getElementById('op-customers')?.textContent.includes('Member')"
+            )
+            close_form()
+            open_form("team")
+            fields(operation="branch_create")
+            fields(**{"op-name": "East shop", "op-code": "EAST"})
+            post_operation("Branch added")
+            open_form("team")
+            fields(operation="permissions")
+            wait_for(
+                "document.getElementById('operation-content').textContent.includes('sales')"
+            )
+            close_form()
+            open_form("checkout")
+            fields(customer_id=customer)
+            js("""
+                document.getElementById('add-line').click();
+                document.querySelector('[name=on_account]').click();
+                document.querySelector('[name=confirmed]').click();
+            """)
+            save("Payment due")
+            open_form("invoices")
+            fields(operation="receivables")
+            choose("receivables")
+            wait_for("document.getElementById('op-invoice-action')")
+            fields(**{"op-invoice-action": "payment"})
+            fields(**{"op-amount": "1234.13"})
+            post_operation("Payment recorded")
+            open_form("invoices")
+            choose("sales")
+            wait_for("document.getElementById('op-invoice-action')")
+            fields(**{"op-invoice-action": "return"})
+            fields(**{"op-quantity": "1", "op-reason": "Defective"})
+            post_operation("Return recorded")
+            open_form("invoices")
+            fields(operation="refunds")
+            choose("refunds")
+            wait_for("document.getElementById('op-invoice-action')")
+            fields(**{"op-invoice-action": "refund"})
+            fields(**{"op-amount": "1234.13", "op-reason": "Defective"})
+            post_operation("Refund recorded")
+            select_org(org)
+            wait_for(
+                "document.getElementById('grid').textContent.includes('Fragrance')"
+            )
+            open_form("reports")
+            wait_for(
+                "document.getElementById('operation-content').textContent.includes('Ledger balances agree')"
+            )
+            fields(operation="journals")
+            wait_for("document.querySelector('#operation-content details')")
+            close_form()
+            open_form("team")
+            wait_for("document.getElementById('op-email')")
+            invited = f"employee-{uuid4().hex}@example.invalid"
+            fields(**{"op-email": invited, "op-role": "admin", "op-scope": "all"})
+            post_operation("Invitation created")
+            messages = [m for m in mail.outbox if m.to == [invited]]
+            assert len(messages) == 2
+            js("document.getElementById('logout').click()")
+            wait_for("!document.getElementById('welcome').hidden")
+            js(
+                """
+                document.getElementById('start-activation').click();
+                const form=document.getElementById('access-form');
+                form.elements.token.value=arguments[0];
+                form.elements.password.value=arguments[1];
+                form.requestSubmit();
+            """,
+                auth.extract_token(messages[0]),
+                auth.PASSWORD,
+            )
+            wait_for(
+                "document.getElementById('notice').textContent.includes('Account activated')"
+            )
+            js(
+                "const f=document.getElementById('login');f.email.value=arguments[0];f.password.value=arguments[1];f.requestSubmit()",
+                invited,
+                auth.PASSWORD,
+            )
+            wait_for("!document.getElementById('session').hidden")
+            js(
+                """
+                document.getElementById('join-business').click();
+                const form=document.getElementById('access-form');
+                form.elements.token.value=arguments[0];
+                form.requestSubmit();
+            """,
+                auth.extract_token(messages[1]),
+            )
+            wait_for(
+                "document.getElementById('notice').textContent.includes('Invitation accepted')"
+            )
+            assert js("return document.getElementById('business').value") == str(org)
+            assert js(
+                "return document.getElementById('access-form').elements.token.value===''"
+            )
             js("document.getElementById('logout').click()")
             wait_for("!document.getElementById('welcome').hidden")
         finally:

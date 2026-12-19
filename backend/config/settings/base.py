@@ -112,7 +112,11 @@ REST_FRAMEWORK = {
 }
 
 SPECTACULAR_SETTINGS = {
-    "ENUM_NAME_OVERRIDES": {"LanguageCodeEnum": ["en", "sw"]},
+    "ENUM_NAME_OVERRIDES": {
+        "LanguageCodeEnum": ["en", "sw"],
+        "BranchStatusEnum": ["active", "inactive"],
+        "MembershipStatusEnum": ["active", "revoked"],
+    },
     "TITLE": "PerodeAI Commerce API",
     "DESCRIPTION": ("PerodeAI Commerce multi-tenant application API"),
     "VERSION": "1.0.0",

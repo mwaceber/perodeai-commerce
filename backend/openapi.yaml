@@ -6376,6 +6376,1502 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/organizations/{organization_id}/retail/operations/adjustment/:
+    post:
+      operationId: retail_adjustment
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Retail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewedAdjustment'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/operations/branch_create/:
+    post:
+      operationId: retail_branch_create
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Retail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewedBranchCreate'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/operations/branch_edit/:
+    post:
+      operationId: retail_branch_edit
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Retail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewedBranchEdit'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/operations/customer_create/:
+    post:
+      operationId: retail_customer_create
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Retail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewedCustomerCreate'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/operations/customer_edit/:
+    post:
+      operationId: retail_customer_edit
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Retail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewedCustomerEdit'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/operations/customer_invoice/:
+    post:
+      operationId: retail_customer_invoice
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Retail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewedCustomerInvoice'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/operations/customer_payment/:
+    post:
+      operationId: retail_customer_payment
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Retail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewedCustomerPayment'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/operations/customer_refund/:
+    post:
+      operationId: retail_customer_refund
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Retail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewedCustomerRefund'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/operations/customer_return/:
+    post:
+      operationId: retail_customer_return
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Retail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewedCustomerReturn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/operations/invite/:
+    post:
+      operationId: retail_invite
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Retail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewedInvite'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/operations/invite_cancel/:
+    post:
+      operationId: retail_invite_cancel
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Retail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewedInviteCancel'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/operations/member_edit/:
+    post:
+      operationId: retail_member_edit
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Retail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewedMemberEdit'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/operations/order_approve/:
+    post:
+      operationId: retail_order_approve
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Retail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewedOrderApprove'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/operations/order_cancel/:
+    post:
+      operationId: retail_order_cancel
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Retail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewedOrderCancel'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/operations/order_close_short/:
+    post:
+      operationId: retail_order_close_short
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Retail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewedOrderCloseShort'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/operations/order_create/:
+    post:
+      operationId: retail_order_create
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Retail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewedOrderCreate'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/operations/order_place/:
+    post:
+      operationId: retail_order_place
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Retail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewedOrderPlace'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/operations/purchase_return/:
+    post:
+      operationId: retail_purchase_return
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Retail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewedPurchaseReturn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/operations/stocktake/:
+    post:
+      operationId: retail_stocktake
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Retail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewedStocktake'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/operations/supplier_create/:
+    post:
+      operationId: retail_supplier_create
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Retail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewedSupplierCreate'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/operations/supplier_edit/:
+    post:
+      operationId: retail_supplier_edit
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Retail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewedSupplierEdit'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/operations/transfer/:
+    post:
+      operationId: retail_transfer
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Retail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewedTransfer'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/v1/organizations/{organization_id}/retail/options/:
     get:
       operationId: organizations_retail_options_retrieve
@@ -6573,6 +8069,34 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/register/:
+    post:
+      operationId: retail_register
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Retail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterQuery'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
           description: ''
   /api/v1/organizations/{organization_id}/retail/resolve/:
     post:
@@ -8486,18 +10010,7 @@ components:
       description: |-
         * `all` - all
         * `assigned` - assigned
-    BranchUpdate:
-      type: object
-      properties:
-        name:
-          type: string
-          maxLength: 200
-        status:
-          $ref: '#/components/schemas/BranchUpdateStatusEnum'
-      required:
-      - name
-      - status
-    BranchUpdateStatusEnum:
+    BranchStatusEnum:
       enum:
       - active
       - inactive
@@ -8505,6 +10018,17 @@ components:
       description: |-
         * `active` - active
         * `inactive` - inactive
+    BranchUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        status:
+          $ref: '#/components/schemas/BranchStatusEnum'
+      required:
+      - name
+      - status
     BucketEnum:
       enum:
       - all
@@ -8782,6 +10306,18 @@ components:
       required:
       - id
       - replayed
+    ExpectedStatusEnum:
+      enum:
+      - draft
+      - approved
+      - ordered
+      - partially_received
+      type: string
+      description: |-
+        * `draft` - draft
+        * `approved` - approved
+        * `ordered` - ordered
+        * `partially_received` - partially_received
     ExpenseTypeEnum:
       enum:
       - freight
@@ -9320,6 +10856,14 @@ components:
       - principal_id
       - role_code
       - status
+    MembershipStatusEnum:
+      enum:
+      - active
+      - revoked
+      type: string
+      description: |-
+        * `active` - active
+        * `revoked` - revoked
     MembershipUpdate:
       type: object
       properties:
@@ -9334,19 +10878,11 @@ components:
             format: uuid
           maxItems: 100
         status:
-          $ref: '#/components/schemas/MembershipUpdateStatusEnum'
+          $ref: '#/components/schemas/MembershipStatusEnum'
       required:
       - branch_scope
       - role_code
       - status
-    MembershipUpdateStatusEnum:
-      enum:
-      - active
-      - revoked
-      type: string
-      description: |-
-        * `active` - active
-        * `revoked` - revoked
     Message:
       type: object
       properties:
@@ -10226,6 +11762,63 @@ components:
       - original_payment_id
       - reason
       - sale_id
+    RegisterQuery:
+      type: object
+      properties:
+        resource:
+          $ref: '#/components/schemas/RegisterQueryResourceEnum'
+        target:
+          type: string
+          format: uuid
+        search:
+          type: string
+          default: ''
+          maxLength: 128
+        offset:
+          type: integer
+          maximum: 100000
+          minimum: 0
+          default: 0
+        from_day:
+          type: string
+          format: date
+        through_day:
+          type: string
+          format: date
+      required:
+      - resource
+    RegisterQueryResourceEnum:
+      enum:
+      - suppliers
+      - variants
+      - orders
+      - order_lines
+      - deliveries
+      - stock
+      - counts
+      - customers
+      - sales
+      - receivables
+      - refunds
+      - permissions
+      - members
+      - statements
+      type: string
+      description: |-
+        * `suppliers` - suppliers
+        * `variants` - variants
+        * `orders` - orders
+        * `order_lines` - order_lines
+        * `deliveries` - deliveries
+        * `stock` - stock
+        * `counts` - counts
+        * `customers` - customers
+        * `sales` - sales
+        * `receivables` - receivables
+        * `refunds` - refunds
+        * `permissions` - permissions
+        * `members` - members
+        * `statements` - statements
     Reorder:
       type: object
       properties:
@@ -10286,16 +11879,6 @@ components:
       - lot_id
       - quantity
       - warehouse_id
-    ResourceEnum:
-      enum:
-      - orders
-      - lines
-      - customers
-      type: string
-      description: |-
-        * `orders` - orders
-        * `lines` - lines
-        * `customers` - customers
     RetailCheckout:
       type: object
       properties:
@@ -10352,7 +11935,7 @@ components:
       type: object
       properties:
         resource:
-          $ref: '#/components/schemas/ResourceEnum'
+          $ref: '#/components/schemas/RetailLookupResourceEnum'
         search:
           type: string
           default: ''
@@ -10367,6 +11950,16 @@ components:
           format: uuid
       required:
       - resource
+    RetailLookupResourceEnum:
+      enum:
+      - orders
+      - lines
+      - customers
+      type: string
+      description: |-
+        * `orders` - orders
+        * `lines` - lines
+        * `customers` - customers
     RetailProduct:
       type: object
       properties:
@@ -10395,6 +11988,35 @@ components:
     RetailResult:
       type: object
       properties:
+        supplier_id:
+          type: string
+          format: uuid
+        customer_id:
+          type: string
+          format: uuid
+        revision:
+          type: integer
+        branch_id:
+          type: string
+          format: uuid
+        principal_id:
+          type: string
+          format: uuid
+        invitation_id:
+          type: string
+          format: uuid
+        return_id:
+          type: string
+          format: uuid
+        refund_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        counted:
+          type: string
+        variance:
+          type: string
         action:
           type: string
         committed:
@@ -10502,6 +12124,81 @@ components:
       - reason
       - restock
       - sale_line_id
+    ReviewedAdjustment:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        expected_on_hand:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        warehouse_id:
+          type: string
+          format: uuid
+        lot_id:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        reason:
+          type: string
+          maxLength: 1000
+        direction:
+          $ref: '#/components/schemas/DirectionEnum'
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          nullable: true
+      required:
+      - confirmed
+      - direction
+      - expected_on_hand
+      - lot_id
+      - quantity
+      - reason
+      - warehouse_id
+    ReviewedBranchCreate:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        code:
+          type: string
+          maxLength: 32
+          pattern: ^[A-Z0-9][A-Z0-9_-]{0,31}$
+        name:
+          type: string
+          maxLength: 200
+      required:
+      - code
+      - confirmed
+      - name
+    ReviewedBranchEdit:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        name:
+          type: string
+          maxLength: 200
+        status:
+          $ref: '#/components/schemas/BranchStatusEnum'
+        branch_id:
+          type: string
+          format: uuid
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - branch_id
+      - confirmed
+      - name
+      - status
+      - updated_at
     ReviewedCredit:
       type: object
       properties:
@@ -10540,6 +12237,237 @@ components:
       - invoice_id
       - purchase_order_id
       - purchase_return_id
+    ReviewedCustomerCreate:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        display_name:
+          type: string
+          maxLength: 200
+        external_reference:
+          type: string
+          nullable: true
+          maxLength: 128
+        enrolled:
+          type: boolean
+      required:
+      - confirmed
+      - display_name
+      - enrolled
+    ReviewedCustomerEdit:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        display_name:
+          type: string
+          maxLength: 200
+        external_reference:
+          type: string
+          nullable: true
+          maxLength: 128
+        enrolled:
+          type: boolean
+        customer_id:
+          type: string
+          format: uuid
+        revision:
+          type: integer
+          minimum: 0
+      required:
+      - confirmed
+      - customer_id
+      - display_name
+      - enrolled
+      - revision
+    ReviewedCustomerInvoice:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        customer_id:
+          type: string
+          format: uuid
+        warehouse_id:
+          type: string
+          format: uuid
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/RetailLine'
+      required:
+      - confirmed
+      - customer_id
+      - lines
+      - total
+      - warehouse_id
+    ReviewedCustomerPayment:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        paid:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+        refunded:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+        credit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+        method:
+          $ref: '#/components/schemas/MethodEnum'
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+        external_reference:
+          type: string
+          nullable: true
+          maxLength: 128
+        reason:
+          type: string
+          default: ''
+          maxLength: 1000
+        sale_id:
+          type: string
+          format: uuid
+      required:
+      - amount
+      - confirmed
+      - credit
+      - method
+      - paid
+      - refunded
+      - sale_id
+    ReviewedCustomerRefund:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        paid:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+        refunded:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+        credit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+        sale_id:
+          type: string
+          format: uuid
+        original_payment_id:
+          type: string
+          format: uuid
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+        external_reference:
+          type: string
+          nullable: true
+          maxLength: 128
+        reason:
+          type: string
+          maxLength: 1000
+      required:
+      - amount
+      - confirmed
+      - credit
+      - original_payment_id
+      - paid
+      - reason
+      - refunded
+      - sale_id
+    ReviewedCustomerReturn:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        paid:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+        refunded:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+        credit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+        sale_id:
+          type: string
+          format: uuid
+        sale_line_id:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        restock:
+          type: boolean
+        reason:
+          type: string
+          maxLength: 1000
+      required:
+      - confirmed
+      - credit
+      - paid
+      - quantity
+      - reason
+      - refunded
+      - restock
+      - sale_id
+      - sale_line_id
+    ReviewedInvite:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        role_code:
+          $ref: '#/components/schemas/RoleCodeEnum'
+        branch_scope:
+          $ref: '#/components/schemas/BranchScopeEnum'
+        branch_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 100
+        email:
+          type: string
+          format: email
+          maxLength: 254
+      required:
+      - branch_scope
+      - confirmed
+      - email
+      - role_code
+    ReviewedInviteCancel:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        invitation_id:
+          type: string
+          format: uuid
+      required:
+      - confirmed
+      - invitation_id
     ReviewedInvoice:
       type: object
       properties:
@@ -10568,6 +12496,120 @@ components:
       - invoice_reference
       - purchase_order_id
       - receipt_id
+    ReviewedMemberEdit:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        role_code:
+          $ref: '#/components/schemas/RoleCodeEnum'
+        branch_scope:
+          $ref: '#/components/schemas/BranchScopeEnum'
+        branch_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 100
+        status:
+          $ref: '#/components/schemas/MembershipStatusEnum'
+        principal_id:
+          type: string
+          format: uuid
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - branch_scope
+      - confirmed
+      - principal_id
+      - role_code
+      - status
+      - updated_at
+    ReviewedOrderApprove:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        purchase_order_id:
+          type: string
+          format: uuid
+      required:
+      - confirmed
+      - purchase_order_id
+    ReviewedOrderCancel:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        purchase_order_id:
+          type: string
+          format: uuid
+        expected_status:
+          $ref: '#/components/schemas/ExpectedStatusEnum'
+        expected_received:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+      required:
+      - confirmed
+      - expected_received
+      - expected_status
+      - purchase_order_id
+    ReviewedOrderCloseShort:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        purchase_order_id:
+          type: string
+          format: uuid
+        expected_status:
+          $ref: '#/components/schemas/ExpectedStatusEnum'
+        expected_received:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+      required:
+      - confirmed
+      - expected_received
+      - expected_status
+      - purchase_order_id
+    ReviewedOrderCreate:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        supplier_id:
+          type: string
+          format: uuid
+        warehouse_id:
+          type: string
+          format: uuid
+        expected_delivery_date:
+          type: string
+          format: date
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseOrderLine'
+      required:
+      - confirmed
+      - expected_delivery_date
+      - lines
+      - supplier_id
+      - warehouse_id
+    ReviewedOrderPlace:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        purchase_order_id:
+          type: string
+          format: uuid
+      required:
+      - confirmed
+      - purchase_order_id
     ReviewedPayment:
       type: object
       properties:
@@ -10605,6 +12647,188 @@ components:
       - invoice_id
       - method
       - purchase_order_id
+    ReviewedPurchaseReturn:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        purchase_order_id:
+          type: string
+          format: uuid
+        receipt_line_id:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        reason:
+          type: string
+          maxLength: 1000
+        expected_remaining:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+      required:
+      - confirmed
+      - expected_remaining
+      - purchase_order_id
+      - quantity
+      - reason
+      - receipt_line_id
+    ReviewedStocktake:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        expected_on_hand:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        warehouse_id:
+          type: string
+          format: uuid
+        lot_id:
+          type: string
+          format: uuid
+        counted:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        reason:
+          type: string
+          maxLength: 1000
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          nullable: true
+      required:
+      - confirmed
+      - counted
+      - expected_on_hand
+      - lot_id
+      - reason
+      - warehouse_id
+    ReviewedSupplierCreate:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        payment_term_days:
+          type: integer
+          maximum: 365
+          minimum: 0
+        expected_lead_days:
+          type: integer
+          maximum: 365
+          minimum: 0
+        purchasing_enabled:
+          type: boolean
+        name:
+          type: string
+          maxLength: 200
+        email:
+          type: string
+          format: email
+          default: ''
+          maxLength: 254
+        phone:
+          type: string
+          default: ''
+          maxLength: 50
+        code:
+          type: string
+          pattern: ^[A-Z0-9][A-Z0-9_-]{0,79}$
+      required:
+      - code
+      - confirmed
+      - expected_lead_days
+      - name
+      - payment_term_days
+      - purchasing_enabled
+    ReviewedSupplierEdit:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        payment_term_days:
+          type: integer
+          maximum: 365
+          minimum: 0
+        expected_lead_days:
+          type: integer
+          maximum: 365
+          minimum: 0
+        purchasing_enabled:
+          type: boolean
+        name:
+          type: string
+          maxLength: 200
+        email:
+          type: string
+          format: email
+          default: ''
+          maxLength: 254
+        phone:
+          type: string
+          default: ''
+          maxLength: 50
+        is_active:
+          type: boolean
+        supplier_id:
+          type: string
+          format: uuid
+        updated_at:
+          type: string
+          format: date-time
+        terms_updated:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - confirmed
+      - expected_lead_days
+      - is_active
+      - name
+      - payment_term_days
+      - purchasing_enabled
+      - supplier_id
+      - terms_updated
+      - updated_at
+    ReviewedTransfer:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        expected_on_hand:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        warehouse_id:
+          type: string
+          format: uuid
+        lot_id:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        reason:
+          type: string
+          maxLength: 1000
+        destination_warehouse_id:
+          type: string
+          format: uuid
+      required:
+      - confirmed
+      - destination_warehouse_id
+      - expected_on_hand
+      - lot_id
+      - quantity
+      - reason
+      - warehouse_id
     RoleCodeEnum:
       enum:
       - admin

@@ -144,7 +144,7 @@ def deliver_employee_invitation(email, token):
         raise RuntimeError("Invitation email was not accepted.")
 
 
-def invite_employee(request, organization_id, payload):
+def prepare_invitation(request):
     enforce_rate(
         request._request,
         action="employee-invitation",
@@ -157,6 +157,21 @@ def invite_employee(request, organization_id, payload):
     membership_token = generate_token()
     activation_token = generate_token()
 
+    return membership_token, activation_token
+
+
+def invitation_credentials(tokens):
+    membership_token, activation_token = tokens
+    return {
+        "membership": token_digest(membership_token),
+        "activation": token_digest(activation_token),
+        "password": make_password(None),
+    }
+
+
+def invite_employee(request, organization_id, payload):
+    tokens = prepare_invitation(request)
+    credentials = invitation_credentials(tokens)
     result = json_call(
         """
         SELECT tenancy.customer_invite(
@@ -168,17 +183,19 @@ def invite_employee(request, organization_id, payload):
             *actor_arguments(request),
             organization_id,
             encode_payload(payload),
-            token_digest(membership_token),
-            token_digest(activation_token),
-            make_password(None),
+            credentials["membership"],
+            credentials["activation"],
+            credentials["password"],
             request_uuid(request),
         ],
     )
 
-    email = payload["email"]
+    return send_invitation(payload["email"], tokens, result)
 
-    # The database operation has already committed
-    # under autocommit before sending either email.
+
+def send_invitation(email, tokens, result):
+    # Only the transaction which created the invitation sends after commit.
+    membership_token, activation_token = tokens
 
     if result["activation_required"]:
         try:

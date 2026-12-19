@@ -19,6 +19,7 @@ function retailWorkspace() {
   const filter = byId("item-filter");
   const cart = new Map();
   const tasks = {
+    ...operationTitles,
     products: ["Add product", "Create an active product with one variant and a default lot.", "Create product"],
     warehouses: ["Add warehouse", "Choose where your team will keep this stock.", "Create warehouse"],
     receipts: ["Receive stock", "Record stock received directly. For a purchase order, choose Receive order instead.", "Record receipt"],
@@ -103,7 +104,9 @@ function retailWorkspace() {
   let directoryNumber = 0, detailNumber = 0;
 
   const bills = payablePanel(field, save, error, data => api(path + "payables/", data), message);
+  const operations = operationsPanel(save,error);
   function clearDetails() {
+    operations.clear();
     bills.clear();
     directoryNumber++;
     detailNumber++;
@@ -320,15 +323,17 @@ function retailWorkspace() {
     byId("task-title").textContent = title;
     byId("task-note").textContent = "Loading…";
     save.textContent = label;
+    const commercial = Object.hasOwn(operationTitles,action);
     const stock = ["receipts","checkout"].includes(action);
     for (const group of form.querySelectorAll("fieldset")) {
-      group.hidden = group.disabled = !(group.id === section[task] + "-fields" || (stock && group.id === "stock-fields"));
+      group.hidden = group.disabled = !(group.id === (commercial ? "operations" : section[task]) + "-fields" || (stock && group.id === "stock-fields"));
     }
     try {
       options = await api(path + "options/");
       if (ticket !== generation) return;
       byId("task-note").textContent = note + (action === "warehouses" ? "" : " Currency " + options.currency + ".");
       if (action === "warehouses") fill(field("branch_id"), options.branches);
+      if (commercial) operations.open(action,options);
       if (action === "payables") await bills.open(options.scale);
       if (action === "supplier-receipts") await findOrders();
       if (stock) {
@@ -344,6 +349,7 @@ function retailWorkspace() {
           await findCustomers();
           if (ticket !== generation) return;
           addPayment();
+          invoiceMode();
           renderCart();
         }
         await loadItems();
@@ -438,6 +444,21 @@ function retailWorkspace() {
     } catch (e) { error.textContent = message(e.message); }
   };
 
+  function invoiceMode() {
+    const later = field("on_account").checked;
+    payments.hidden = byId("balance").hidden = byId("split").hidden = later;
+    for (const input of payments.querySelectorAll("select,input,button")) input.disabled = later;
+    customer.required = later;
+    byId("task-note").textContent = later ? "Record an unpaid sale for a named customer. Stock is deducted now. Collect funds under Customer invoices."
+      : tasks.checkout[1]+" Currency "+options.currency+".";
+    field("confirmed").checked = false;
+    byId("checkout-confirm").textContent = later
+      ? "I confirm the goods are sold and this customer owes the full amount."
+      : "I have verified receipt of the full amount.";
+    save.textContent = later ? "Issue unpaid invoice" : "Complete sale";
+  }
+  field("on_account").onchange = invoiceMode;
+
   function payload() {
     const value = name => field(name).value.trim();
     if (task === "products") {
@@ -455,15 +476,18 @@ function retailWorkspace() {
       return {warehouse_id,lot_id:item.lot_id,quantity:qty,unit_cost:value("unit_cost"),reason:value("reason")};
     }
     if (!cart.size || cartTotal() === 0n) throw new Error("cart");
-    return {warehouse_id,customer_id:customer.value || null,payments:tenders(),
+    const settlement = field("on_account").checked ? {total:formatAmount(cartTotal())} : {payments:tenders()};
+    return {warehouse_id,customer_id:customer.value || null,...settlement,
       confirmed:field("confirmed").checked,
       lines:[...cart].map(([lot_id,row]) => ({lot_id,quantity:row.quantity,unit_price:row.unit_price}))};
   }
 
   function success(result) {
     if (!result.committed) return "Nothing was saved. You can safely enter the request again.";
+    if (result.action === "customer_invoice") return "Invoice " + result.receipt_number + " issued · Payment due.";
     if (result.invoice_id) return bills.outcome(result);
     switch (result.action) {
+      default: return operations.success(result);
       case "product": return "Product " + result.sku + " is active.";
       case "warehouse": return "Warehouse added.";
       case "receipt": return result.receipt_id
@@ -499,8 +523,18 @@ function retailWorkspace() {
     feedback.textContent = "";
     let key;
     try {
-      const route = resolve ? "resolve" : task === "payables" ? bills.route() : task;
-      const data = resolve ? {} : task === "payables" ? bills.payload() : payload();
+      let route = "resolve", data = {};
+      if (!resolve) {
+        if (Object.hasOwn(operationTitles,task)) {
+          ({route,data} = operations.command());
+        } else if (task === "payables") {
+          route = bills.route();
+          data = bills.payload();
+        } else {
+          route = task === "checkout" && field("on_account").checked ? "operations/customer_invoice" : task;
+          data = payload();
+        }
+      }
       key = savedKey();
       if (!resolve && key) return showRecovery();
       if (resolve && !key) {
@@ -529,7 +563,8 @@ function retailWorkspace() {
       if (key && !resolve && !["400","403","409","429"].includes(e.message)) showRecovery();
       else {
         if (!resolve && key && savedKey() === key) localStorage.removeItem(slot);
-        feedback.textContent = task === "payables" ? bills.failure(e.message) : message(e.message);
+        feedback.textContent = Object.hasOwn(operationTitles,task) ? operations.failure(e.message)
+          : task === "payables" ? bills.failure(e.message) : message(e.message);
       }
     }
   }
