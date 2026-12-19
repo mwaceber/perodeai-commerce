@@ -86,3 +86,28 @@ meter::-moz-meter-bar { background: var(--pine) }
 #evidence section { border-top: 2px solid var(--line); padding-top: 1rem }
 #evidence h3 { margin: 0 0 .4rem; font-size: 1rem; color: var(--pine) }
 #evidence small { display: block; margin-top: .5rem; color: var(--muted) }
+.tools, .finder, #cart > div, .check { display: flex; gap: .65rem; align-items: center }
+.tools { flex-wrap: wrap }
+#tasks { grid-column: 1/-1 }
+#outcome { color: var(--pine); font-weight: 600 }
+#resolve { background: #823814 }
+dialog { width: min(94%, 34rem); background: white; color: var(--ink); padding: clamp(1rem, 4vw, 2rem); border: none; border-radius: 1.3rem; max-height: 90dvh; overscroll-behavior: contain }
+dialog::backdrop { background: rgb(7 32 26 / 60%) }
+dialog p { color: var(--muted); margin: .65rem 0 }
+#task-form, fieldset { display: grid; gap: 1rem; min-width: 0 }
+fieldset { margin: 0; border: 0; padding: 0 }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: end }
+.finder { align-items: end }
+.finder label { flex: 1; min-width: 0 }
+#retail label, #retail input, #retail select { min-width: 0; max-width: 100% }
+#availability { margin-top: -.6rem; color: var(--pine) }
+#cart > div { justify-content: space-between; border-block-end: 1px solid var(--line); padding-block: .45rem }
+#cart > div button { font-size: .86rem; padding: .5rem }
+#total { color: var(--pine) }
+#task-error { color: #8a2f0d; font-weight: 600 }
+#task-error:empty { display: none }
+.check input { width: 1.4rem; height: 1.4rem; accent-color: var(--pine); flex-shrink: 0 }
+@media (max-width: 480px) {
+  #tasks button { flex: 1 1 auto; padding: .6rem }
+  #retail .pair { grid-template-columns: minmax(0,1fr) }
+}

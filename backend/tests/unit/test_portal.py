@@ -7,6 +7,7 @@ def test_workspace_assets_are_public_but_contain_no_session_data():
         ("/", "text/html"),
         ("/workspace/app.css", "text/css"),
         ("/workspace/app.js", "javascript"),
+        ("/workspace/retail.js", "javascript"),
     ):
         response = client.get(path)
         assert response.status_code == 200

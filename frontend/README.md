@@ -46,3 +46,33 @@ TEST_CHROMEDRIVER to matching local binaries. Run
 The test starts a loopback WSGI server, creates synthetic businesses, checks a
 desktop and a 375-pixel viewport, switches tenants and signs out. Never use
 the development or recovered database for this test.
+
+## Retail operations
+
+In an owner or admin session, choose the correct business before opening a form.
+
+1. **Add product** creates a physical product, its first active variant and price, an inventory item and default lot together. Use a distinct SKU. Advanced lot setup remains in the inventory API.
+2. **Add warehouse** connects a location to an active branch. Use an existing warehouse if available.
+3. **Receive stock** records a direct receipt with exact quantity, unit cost and source. Use procurement instead for a purchase order. A direct receipt does not create a supplier invoice.
+4. **New sale** takes one or more lots from one warehouse. Filter by SKU or name and choose **Add to sale** for each line. Select a walk-in or existing customer. Check the total and independently verify the full payment before confirming. Electronic tenders require a reference. The workspace records payments and does not contact providers. A changed price, invalid reference or insufficient stock stops the whole checkout. The form lists up to 100 customers and 100 matching lots.
+
+### If a connection drops
+
+Use **Check previous request** on the same browser, account and business.
+The server either returns the original result or blocks that key from posting
+later. If nothing was saved, review the original payment evidence and enter
+the operation again. Never charge a customer again to recover a missing response.
+If browser storage was cleared or you are on a different device, reconcile
+receipts, stock movements and tender records before submitting anything new.
+
+The only retail recovery value in local storage is an opaque command UUID
+under an account- and business-specific key. It is removed after the outcome
+and refreshed dashboard are available. No form payload is queued. Browsers
+supporting Web Locks reject simultaneous submissions from another tab.
+Direct clients must keep the original Idempotency-Key and repeat unchanged
+validated data. POST resolve/ with an empty JSON object and the same header
+only when you are prepared to close an undelivered request.
+
+Also check `node --check backend/apps/portal/public/retail.js`. The opt-in
+browser regression creates a location and product, receives stock, simulates
+a dropped mobile money checkout response and reloads before resolving it.

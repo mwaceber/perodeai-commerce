@@ -130,12 +130,45 @@ def test_owner_workspace_switches_without_retaining_previous_business():
                 if js(f"return !!({expression})"):
                     return
                 time.sleep(0.1)
-            pytest.fail(f"Timed out waiting for {expression}")
+            details = js(
+                "return ['task-error','task-note','outcome'].map(id=>document.getElementById(id).textContent)"
+            )
+            pytest.fail(f"Timed out waiting for {expression} {details}")
 
         def select_org(value):
             js(
                 "const s=document.getElementById('business');s.value=arguments[0];s.dispatchEvent(new Event('change'))",
                 value,
+            )
+
+        def open_form(task):
+            js("document.querySelector('[data-task='+arguments[0]+']').click()", task)
+            wait_for(
+                "document.getElementById('retail').open && !document.getElementById('task-form').hidden"
+            )
+            assert js(
+                "return document.getElementById('retail').scrollWidth <= document.getElementById('retail').clientWidth"
+            )
+
+        def fields(**values):
+            js(
+                """
+                const controls=document.getElementById('task-form').elements;
+                for (const [name,value] of Object.entries(arguments[0])) {
+                    const node=controls.namedItem(name);
+                    node.value=value;
+                    node.dispatchEvent(new Event('change'));
+                }
+            """,
+                values,
+            )
+
+        def save(text):
+            assert js(
+                "const f=document.getElementById('task-form'); if(!f.reportValidity())return false; f.requestSubmit();return true"
+            )
+            wait_for(
+                f"document.getElementById('outcome').textContent.includes('{text}')"
             )
 
         try:
@@ -180,6 +213,56 @@ def test_owner_workspace_switches_without_retaining_previous_business():
                 "document.getElementById('grid').textContent.includes('No active products')"
             )
             assert not js("return document.body.textContent.includes('Fragrance')")
+            open_form("warehouses")
+            fields(code="FIRST", warehouse_name="Store")
+            save("Warehouse added")
+            open_form("products")
+            fields(name="Coffee", sku="beans", price="1234.125")
+            save("BEANS")
+            open_form("receipts")
+            fields(quantity="4", unit_cost="500", reason="Opening delivery")
+            save("Stock received")
+            open_form("checkout")
+            fields(quantity="2")
+            js("document.getElementById('add-line').click()")
+            assert js(
+                "return document.getElementById('total').textContent.includes('2,468.25')"
+            )
+            fields(method="mobile_money")
+            fields(external_reference="TEST-PAYMENT")
+            # Lose the successful HTTP response after the real transaction commits.
+            js("""
+                const realFetch=window.fetch;
+                window.fetch=async (...args) => {
+                    const response=await realFetch(...args);
+                    if(args[0].endsWith('/retail/checkout/') && response.status===201)
+                        throw new TypeError('Simulated network loss');
+                    return response;
+                };
+                const f=document.getElementById('task-form');
+                f.elements.confirmed.checked=true;
+                f.requestSubmit();
+            """)
+            wait_for("!document.getElementById('recovery').hidden")
+            assert not js(
+                "return JSON.stringify(localStorage).includes('TEST-PAYMENT')"
+            )
+            call("/refresh", {})
+            wait_for("!document.getElementById('workspace').hidden")
+            select_org(other)
+            wait_for("!document.getElementById('resolve').hidden")
+            js(
+                "document.getElementById('resolve').click();document.getElementById('check-result').click()"
+            )
+            wait_for(
+                "document.getElementById('outcome').textContent.includes('Sale S-')"
+            )
+            assert js(
+                "return document.getElementById('grid').textContent.includes('2 EA')"
+            )
+            url = f"/api/v1/organizations/{other}/sales/"
+            assert len(owner.get(url + "transactions/").json()) == 1
+            assert len(owner.get(url + "payments/").json()) == 1
             js("document.getElementById('logout').click()")
             wait_for("!document.getElementById('welcome').hidden")
         finally:

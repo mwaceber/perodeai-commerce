@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     "apps.procurement.apps.ProcurementConfig",
     "apps.accounting.apps.AccountingConfig",
     "apps.insights",
+    "apps.portal",
 ]
 
 MIDDLEWARE = [

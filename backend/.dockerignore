@@ -8,6 +8,7 @@
 !apps/portal/public/index.html
 !apps/portal/public/app.css
 !apps/portal/public/app.js
+!apps/portal/public/retail.js
 !config/
 !config/**/*.py
 **/.env*

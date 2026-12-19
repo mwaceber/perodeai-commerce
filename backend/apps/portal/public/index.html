@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PerodeAI Commerce</title>
   <link rel="stylesheet" href="/workspace/app.css">
+  <script defer src="/workspace/retail.js"></script>
   <script defer src="/workspace/app.js"></script>
 </head>
 <body>
@@ -60,7 +61,15 @@
   </form>
   <section id="workspace" hidden>
     <div class="top"><div><p class="label" id="day"></p><h1>Business overview</h1></div>
-      <button id="refresh" class="quiet">Refresh ↻</button></div>
+      <div class="tools"><button id="refresh" class="quiet">Refresh ↻</button>
+        <button data-task="checkout">New sale ↗</button></div></div>
+    <div id="tasks" class="tools">
+      <button data-task="products" class="quiet">＋ Add product</button>
+      <button data-task="receipts" class="quiet">Receive stock</button>
+      <button data-task="warehouses" class="quiet">Add warehouse</button>
+      <button id="resolve" hidden>Check previous request</button>
+      <span id="outcome" role="status"></span>
+    </div>
     <div id="summary" class="summary"></div>
     <section class="history" aria-labelledby="chart-title"><h2 id="chart-title">Checkout revenue</h2><p>Last seven complete days · before later returns</p><div id="chart"></div></section>
     <aside><span class="label">Suggested next step</span><p id="action"></p></aside>
@@ -86,5 +95,53 @@
   </section>
   <noscript>Enable JavaScript to open your workspace.</noscript>
 </main>
+<dialog id="retail" aria-labelledby="task-title">
+  <div class="top"><h2 id="task-title"></h2><button type="button" id="dismiss" class="quiet">Close</button></div>
+  <p id="task-note"></p>
+  <form id="task-form" method="dialog">
+    <fieldset id="product-fields" hidden disabled>
+      <label>Product name<input name="name" maxlength="200" required></label>
+      <div class="pair">
+        <label>SKU<input name="sku" maxlength="80" required pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" placeholder="TEA-100"></label>
+        <label>Variant<input name="variant" maxlength="200" value="Default" required></label>
+      </div>
+      <div class="pair">
+        <label>Price per unit<input name="price" inputmode="decimal" required placeholder="2500" pattern="[0-9]{1,14}([.][0-9]{1,4})?"></label>
+        <label>Unit<select name="unit_code"><option value="EA">Each</option><option value="DOZ">Dozen</option><option value="KG">Kilogram</option><option value="G">Gram</option><option value="L">Litre</option><option value="ML">Millilitre</option><option value="M">Metre</option></select></label>
+      </div>
+    </fieldset>
+    <fieldset id="warehouse-fields" hidden disabled>
+      <label>Branch<select name="branch_id" required></select></label>
+      <label>Warehouse name<input name="warehouse_name" required maxlength="200" placeholder="Main shop"></label>
+      <label>Code<input name="code" maxlength="64" required placeholder="SHOP-01" pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]*"></label>
+    </fieldset>
+    <fieldset id="stock-fields" hidden disabled>
+      <label>Warehouse<select name="warehouse_id" required></select></label>
+      <div class="finder"><label>Filter by product or SKU<input id="item-filter" maxlength="120"></label>
+        <button type="button" id="filter" class="quiet">Find</button></div>
+      <label>Product and lot<select name="lot_id"></select></label>
+      <small id="availability" role="status"></small>
+      <div class="pair">
+        <label>Quantity<input name="quantity" inputmode="decimal" value="1" pattern="[0-9]{1,14}([.][0-9]{1,6})?"></label>
+        <button id="add-line" type="button" class="quiet">Add to sale</button>
+      </div>
+    </fieldset>
+    <fieldset id="receipt-fields" hidden disabled>
+      <label>Cost per unit<input name="unit_cost" inputmode="decimal" placeholder="1800" required pattern="[0-9]{1,14}([.][0-9]{1,4})?"></label>
+      <label>Source or delivery reference<input name="reason" maxlength="200" required></label>
+    </fieldset>
+    <fieldset id="checkout-fields" hidden disabled>
+      <div id="cart"></div>
+      <strong id="total" aria-live="polite"></strong>
+      <label>Customer<select name="customer_id"></select></label>
+      <label>Payment method<select name="method"><option value="cash">Cash</option><option value="mobile_money">Mobile money</option><option value="bank_transfer">Bank transfer</option><option value="card">Card</option></select></label>
+      <label id="payment-ref" hidden>Confirmed payment reference<input name="external_reference" maxlength="128"></label>
+      <label class="check"><input name="confirmed" type="checkbox" required> I have verified receipt of the full amount.</label>
+    </fieldset>
+    <p id="task-error" role="alert"></p>
+    <button id="save" type="submit"></button>
+  </form>
+  <div class="tools" id="recovery" hidden><button id="check-result">Check result</button></div>
+</dialog>
 </body>
 </html>

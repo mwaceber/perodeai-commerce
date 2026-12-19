@@ -13,6 +13,7 @@ let current = 0;
 let report;
 let active = "stock";
 let pending;
+let principal;
 const root = () => "organizations/" + business.value + "/";
 const decimal = (value) => {
   if (value == null) return "—";
@@ -28,9 +29,11 @@ async function api(path, body, key) {
     const token = await api("auth/csrf/");
     options.method = "POST";
     options.headers = {"Content-Type": "application/json", "X-CSRFToken": token.csrf_token};
+    if (key && path.includes("/retail/")) options.headers["Retail-Actor"] = principal;
     if (key) options.headers["Idempotency-Key"] = key;
     options.body = JSON.stringify(body);
   }
+  options.signal = AbortSignal.timeout(25000);
   const response = await fetch("/api/v1/" + path, options);
   if (!response.ok) throw new Error(String(response.status));
   return response.status === 204 ? null : response.json();
@@ -48,6 +51,7 @@ function failure(error) {
 function clearWorkspace() {
   current++;
   report = null;
+  retail.clear();
   byId("workspace").hidden = true;
   byId("lookup").reset();
   for (const id of ["grid", "chart", "evidence", "summary", "action", "answer", "context", "day"]) {
@@ -66,6 +70,7 @@ function signIn() {
 }
 
 async function organizations() {
+  principal = (await api("auth/me/")).principal_id;
   const list = await api("organizations/");
   business.replaceChildren();
   for (const org of list) {
@@ -281,6 +286,7 @@ async function refresh() {
     }
     chart();
     byId("action").textContent = data.recommendation;
+    retail.resume();
     byId("workspace").hidden = false;
     await render(active);
   } catch (error) {
@@ -292,10 +298,11 @@ async function refresh() {
   }
 }
 
+const retail = retailWorkspace();
 business.onchange = byId("refresh").onclick = refresh;
 for (const tab of tabs) tab.onclick = () => render(tab.dataset.view);
 window.addEventListener("offline", () => { notice.textContent = "Offline. Refresh after reconnecting to check current figures."; });
-window.addEventListener("online", () => { if (report) refresh(); });
+window.addEventListener("online", () => { if (report && !byId("retail").open) refresh(); });
 window.addEventListener("pageshow", (event) => { if (event.persisted) location.reload(); });
 organizations().catch(error => {
   signIn();

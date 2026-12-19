@@ -7,6 +7,7 @@ from drf_spectacular.views import (
 from rest_framework.permissions import AllowAny
 
 api_v1_patterns = [
+    path("organizations/<uuid:organization_id>/retail/", include("apps.portal.retail")),
     path(
         "organizations/<uuid:organization_id>/insights/", include("apps.insights.urls")
     ),
