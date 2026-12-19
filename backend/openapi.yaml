@@ -8166,6 +8166,360 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/v1/organizations/{organization_id}/retail/shop/bill/:
+    post:
+      operationId: store_bill
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Store
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderReview'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/shop/campaign/:
+    post:
+      operationId: store_campaign
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Store
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShopCampaign'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/shop/collect/:
+    post:
+      operationId: store_collect
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Store
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BillCollection'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/shop/fiscal/:
+    post:
+      operationId: store_fiscal
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Store
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FiscalRecord'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/shop/fulfil/:
+    post:
+      operationId: store_fulfil
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Store
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FulfilOrder'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/shop/publish/:
+    post:
+      operationId: store_publish
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Store
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShopPublish'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/shop/review/:
+    post:
+      operationId: store_manage
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Store
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShopQuery'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ShopQuery'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ShopQuery'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/shop/settlements/:
+    post:
+      operationId: store_settlements
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Store
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SettlementBatch'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/shop/spend/:
+    post:
+      operationId: store_spend
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Store
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShopSpend'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/organizations/{organization_id}/retail/supplier-credits/:
     post:
       operationId: retail_supplier_credit
@@ -9696,6 +10050,113 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/v1/stores/{shop}/catalog/:
+    post:
+      operationId: store_catalog
+      parameters:
+      - in: path
+        name: shop
+        schema:
+          type: string
+        required: true
+      tags:
+      - Store
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShopCatalog'
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/stores/{shop}/event/:
+    post:
+      operationId: store_event
+      parameters:
+      - in: path
+        name: shop
+        schema:
+          type: string
+        required: true
+      tags:
+      - Store
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShopEvent'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/stores/{shop}/order/:
+    post:
+      operationId: store_order
+      parameters:
+      - in: path
+        name: shop
+        schema:
+          type: string
+        required: true
+      tags:
+      - Store
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebOrder'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/stores/{shop}/track/:
+    post:
+      operationId: store_track
+      parameters:
+      - in: path
+        name: shop
+        schema:
+          type: string
+        required: true
+      tags:
+      - Store
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShopTicket'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
 components:
   schemas:
     AccountCreate:
@@ -9964,6 +10425,24 @@ components:
         * `ZMW` - ZMW
         * `MWK` - MWK
         * `CDF` - CDF
+    BillCollection:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        order_id:
+          type: string
+          format: uuid
+        payment:
+          type: string
+          maxLength: 128
+        method:
+          $ref: '#/components/schemas/CollectionMethodEnum'
+      required:
+      - confirmed
+      - method
+      - order_id
+      - payment
     Branch:
       type: object
       properties:
@@ -10169,6 +10648,14 @@ components:
         * `equity` - equity
         * `revenue` - revenue
         * `expense` - expense
+    CollectionMethodEnum:
+      enum:
+      - mobile_money
+      - bank_transfer
+      type: string
+      description: |-
+        * `mobile_money` - mobile_money
+        * `bank_transfer` - bank_transfer
     CompleteSale:
       type: object
       properties:
@@ -10347,6 +10834,35 @@ components:
           type: integer
       required:
       - expired_count
+    FiscalRecord:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        order_id:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          maxLength: 100
+      required:
+      - confirmed
+      - order_id
+      - reference
+    FulfilOrder:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        order_id:
+          type: string
+          format: uuid
+        state:
+          $ref: '#/components/schemas/StateEnum'
+      required:
+      - confirmed
+      - order_id
+      - state
     GoodsReceipt:
       type: object
       properties:
@@ -10993,6 +11509,17 @@ components:
           format: uuid
       required:
       - purchase_order_id
+    OrderReview:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        order_id:
+          type: string
+          format: uuid
+      required:
+      - confirmed
+      - order_id
     OrganizationDetails:
       type: object
       properties:
@@ -13070,6 +13597,18 @@ components:
       required:
       - command_id
       - replayed
+    SectionEnum:
+      enum:
+      - settings
+      - orders
+      - campaigns
+      - unsettled
+      type: string
+      description: |-
+        * `settings` - settings
+        * `orders` - orders
+        * `campaigns` - campaigns
+        * `unsettled` - unsettled
     Settings:
       type: object
       properties:
@@ -13106,6 +13645,217 @@ components:
       - language_code
       - receipt_footer
       - week_starts_on
+    SettlementBatch:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/SettlementLine'
+      required:
+      - confirmed
+      - entries
+    SettlementLine:
+      type: object
+      properties:
+        order_id:
+          type: string
+          format: uuid
+        method:
+          $ref: '#/components/schemas/CollectionMethodEnum'
+        reference:
+          type: string
+          maxLength: 128
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        gross:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+        net:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+        fee:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+        settled_on:
+          type: string
+          format: date
+      required:
+      - currency
+      - fee
+      - gross
+      - method
+      - net
+      - order_id
+      - reference
+      - settled_on
+    ShopCampaign:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        code:
+          type: string
+          pattern: ^[A-Z0-9_-]{1,32}$
+        revision:
+          type: integer
+          minimum: 0
+        title:
+          type: string
+          maxLength: 120
+        active:
+          type: boolean
+      required:
+      - active
+      - code
+      - confirmed
+      - revision
+      - title
+    ShopCatalog:
+      type: object
+      properties:
+        search:
+          type: string
+          default: ''
+          maxLength: 100
+        offset:
+          type: integer
+          maximum: 100000
+          minimum: 0
+          default: 0
+        campaign:
+          type: string
+          default: ''
+          maxLength: 32
+    ShopEvent:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/ShopEventKindEnum'
+        visitor:
+          type: string
+          format: uuid
+        campaign:
+          type: string
+          pattern: ^[A-Z0-9_-]{1,32}$
+        consent:
+          type: boolean
+      required:
+      - campaign
+      - consent
+      - kind
+      - visitor
+    ShopEventKindEnum:
+      enum:
+      - view
+      - cart
+      type: string
+      description: |-
+        * `view` - view
+        * `cart` - cart
+    ShopPublish:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        revision:
+          type: integer
+          minimum: 0
+        warehouse_id:
+          type: string
+          format: uuid
+        introduction:
+          type: string
+          maxLength: 300
+        published:
+          type: boolean
+        delivery:
+          type: boolean
+      required:
+      - confirmed
+      - delivery
+      - introduction
+      - published
+      - revision
+      - warehouse_id
+    ShopQuery:
+      type: object
+      properties:
+        section:
+          $ref: '#/components/schemas/SectionEnum'
+        offset:
+          type: integer
+          maximum: 100000
+          minimum: 0
+          default: 0
+        order_id:
+          type: string
+          format: uuid
+      required:
+      - section
+    ShopSpend:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        code:
+          type: string
+          pattern: ^[A-Z0-9_-]{1,32}$
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+      required:
+      - amount
+      - code
+      - confirmed
+    ShopTicket:
+      type: object
+      properties:
+        ticket:
+          type: string
+          format: uuid
+          writeOnly: true
+      required:
+      - ticket
+    StateEnum:
+      enum:
+      - accepted
+      - cancelled
+      - ready
+      - dispatched
+      - fulfilled
+      type: string
+      description: |-
+        * `accepted` - accepted
+        * `cancelled` - cancelled
+        * `ready` - ready
+        * `dispatched` - dispatched
+        * `fulfilled` - fulfilled
+    StoreLine:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+      required:
+      - id
+      - price
+      - quantity
     SupplierCreate:
       type: object
       properties:
@@ -13595,6 +14345,55 @@ components:
         * `retail` - retail
         * `distribution` - distribution
         * `storage` - storage
+    WebOrder:
+      type: object
+      properties:
+        ticket:
+          type: string
+          format: uuid
+          writeOnly: true
+        buyer:
+          type: string
+          maxLength: 100
+        phone:
+          type: string
+          pattern: ^[+]?[0-9]{9,15}$
+        address:
+          type: string
+          default: ''
+          maxLength: 300
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/StoreLine'
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+        revision:
+          type: integer
+          minimum: 1
+        campaign:
+          type: string
+          default: ''
+          maxLength: 32
+        consent:
+          type: boolean
+          default: false
+        confirmed:
+          type: boolean
+      required:
+      - buyer
+      - confirmed
+      - currency
+      - lines
+      - phone
+      - revision
+      - ticket
+      - total
   securitySchemes:
     cookieAuth:
       type: apiKey

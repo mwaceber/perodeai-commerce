@@ -1,6 +1,6 @@
 # Engineering status · 19 December 2026
 
-See [the commercial operations milestone](#commercial-operations-workspace) and [remaining release milestones](#remaining-release-milestones) for the current position. Earlier entries record the evidence and limits at each checkpoint.
+See [the storefront milestone](#digital-storefront-and-order-operations) and [remaining release milestones](#remaining-release-milestones) for the current position. Earlier entries record the evidence and limits at each checkpoint.
 
 ## Recovery and release gates
 
@@ -166,6 +166,21 @@ On a fresh isolated PostgreSQL 18.7 cluster, `python -m pytest -q --tb=short` pa
 
 After adding invitation activation and acceptance, `python -m pytest -q tests/integration/test_workspace_browser.py tests/unit/test_portal.py` passed **2 tests in 32.86 s** on the isolated fixture. The browser created an invitation, activated a synthetic account and joined the intended organization. No live email or provider verification is implied. Local verification covers implementation and automated tests. Staging and production remain unverified.
 
+## Digital storefront and order operations
+
+Started at `f9b801c` on approved main. [Operating instructions, rollback, provider contracts and Tanzanian fiscal sources](runbooks/storefront.md) cover this pilot. The recovered database was untouched. No live merchant or tax service was called. Staging and production remain unverified.
+
+- `portal.0005_store` introduces private tenant tables with forced RLS, restricted functions, immutable status and settlement history, and guest campaign events in the aggregate analytics function. Owner publication starts disabled. One warehouse supplies each business store. Owners and admins can review orders and campaigns. The versioned OpenAPI contract adds 13 paths and retains all prior 169 paths and methods.
+- The mobile shop supports search, a tab-scoped cart, pickup or delivery, confirmed order requests and status checks by random ticket. The server checks offer, quantity, price, currency and total. Acceptance rechecks the sale, consumes inventory and creates a receivable through the existing domain services. Posting follows the existing owner opt-in. Requests can be declined. Accepted sales use existing returns and refunds. Staff writes use the shared retry register and resolver.
+- Campaign links support opt-in visit and cart counts, spend and accepted-sale conversion with net revenue. Both dashboards read the events. Measurements depend on consent and network delivery. All nine intelligence products remain subject to the qualification gates below.
+- ClickPesa is an optional single-merchant deployment adapter for whole-TZS mobile-money and bank collections. Verification is initiated by staff. Statement matching automates checks against posted payments and reports exceptions after manual import. No continuous bank feed, reversal automation or fee journals. External fiscal references can be recorded once. Statutory review covers Mainland receipt and VAT invoice requirements. Live issuance, applicable rates and compliance remain unverified.
+
+### Storefront verification
+
+On fresh synthetic PostgreSQL 18.7, `python -m pytest -q --tb=short` passed **248 tests in 65.94 s** including loopback Chromium. Tests cover tenant denials, concurrent acceptance, changed prices, cancellation, duplicate submissions, unpaid handover, both simulated collection channels, mismatches, duplicate statements and campaign consent. After strengthening the bill recovery and first-product contrast regressions, `python -m pytest -q tests/integration/test_store.py tests/unit/test_portal.py` passed **7 tests in 7.46 s**. The 375 px browser published a synthetic store, created a campaign, recovered a lost order response across reload and observed acceptance. Simulated bill creation followed by a lost response recovered one remote bill.
+
+`ruff check .`, `ruff format --check .` (168 files), `node --check` on all portal scripts, Django checks, migration drift, `manage.py spectacular --api-version v1 --validate --fail-on-warn` and byte comparison passed. All nine database security suites and restore checks passed. Both integrity and journal reconciliation returned zero rows. `scripts/database/restore_drill.py` verified 85 tables, 45 journals, grants and reconciliation in 1.9 seconds. Both synthetic clusters stopped. Run the production image smoke test in hosted CI.
+
 ## Remaining release milestones
 
 The Days 001–011 audit, opt-in ledger and representative commercial workflows have tested foundations. Stage A recovery still needs independent proof using an approved backup. Stages D–G have partial implementations. Staging and production remain unverified. The following sequence groups the remaining blueprint work by dependency, with acceptance evidence for each milestone.
@@ -173,8 +188,8 @@ The Days 001–011 audit, opt-in ledger and representative commercial workflows 
 | Stage | Remaining milestone | Evidence required |
 | --- | --- | --- |
 | D, G | Commercial pilot and role coverage | Validate the new operations against real staff responsibilities, branch-scoped workspaces, catalogue editing, opening balances, statement imports and provider evidence. Obtain business approval before introducing monetary loyalty benefits. |
-| D | **Next – storefront, order and campaign services** | Tenant storefronts, carts, fulfillment, campaign management, consented events, attribution and administration work through versioned APIs. Test cancellation, delayed delivery and duplicate submissions. |
-| D, F | Tanzanian payments and governance | Validate provider callbacks and settlement, reversals, cash and bank matching, TZS rounding and invoice rules. Verify applicable fiscal, privacy and data-retention obligations before claiming compliance. Review opening balances and accounting cutover with the owner and accountant. |
+| D | Storefront pilot | Exercise delayed delivery, partial returns, multi-lot availability, interrupted networks, shared-IP throttling and consent on representative devices. Validate publication scope and operational support for lost tickets. |
+| D, F | **Next – Tanzanian payments and governance** | Validate provider callbacks and settlement, reversals, cash and bank matching, TZS rounding and invoice rules. Verify applicable fiscal, privacy and data-retention obligations before claiming compliance. Review opening balances and accounting cutover with the owner and accountant. |
 | E | Qualify all nine intelligence products | Complete each row in [the product matrix](#nine-mandatory-intelligence-products--local-baselines). Validate data quality, consent and tenant-specific features. Compare versioned baselines on appropriate real holdouts, backtest time series, report uncertainty, monitor drift and cost, define retraining and retain transparent low-data fallbacks. Require approval for business actions. |
 | F | Harden deployment and recovery | Verify isolation, encryption, secrets, retention, redaction, private networking, TLS, capacity, CI/CD, metrics and alerts. Demonstrate automated backups, an approved independent restore, rollback and incident response within agreed recovery targets on affordable infrastructure. |
 | G | Finish the bilingual experience | Test all staff and shopper paths in English and Swahili on mobile and desktop with keyboard, reduced motion, accessible contrast, low bandwidth and interrupted connectivity. Explain recommendations and controls in the interface. |

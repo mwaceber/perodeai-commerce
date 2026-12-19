@@ -8,7 +8,7 @@ PUBLIC = Path(__file__).with_name("public")
 
 
 @require_safe
-def asset(request, filename):
+def asset(request, filename, shop=None):
     # Only literal routes below can select files. No tenant data in the shell.
     response = FileResponse((PUBLIC / filename).open("rb"))
     response["Cache-Control"] = "no-cache"
@@ -21,6 +21,8 @@ def asset(request, filename):
 
 
 urlpatterns = [
+    path("store/<slug:shop>/", asset, {"filename": "shop.html"}),
+    path("workspace/shop.js", asset, {"filename": "shop.js"}),
     path("", asset, {"filename": "index.html"}, name="workspace"),
     path("workspace/app.css", asset, {"filename": "app.css"}),
     path("workspace/app.js", asset, {"filename": "app.js"}),

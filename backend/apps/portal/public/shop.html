@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Online shop · PerodeAI</title>
+  <link rel="stylesheet" href="/workspace/app.css">
+  <script defer src="/workspace/shop.js"></script>
+</head>
+<body id="shop">
+<header><strong>PerodeAI · Duka</strong><a href="#basket" id="cart-link">Cart</a></header>
+<main>
+  <p id="shop-message" role="status">Opening the store…</p>
+  <section id="tracking" hidden aria-label="Order status">
+    <h2>Your order</h2><p id="progress"></p>
+    <div class="tools"><button id="check">Check status</button><button class="quiet" id="forget" hidden>Finish and clear tracking</button></div>
+  </section>
+  <section id="market" hidden>
+    <div class="market-head"><p class="label">Karibu · Welcome</p><h1 id="shop-name"></h1><p id="intro"></p></div>
+    <div id="shelves">
+      <div>
+        <form id="find" class="finder"><label>Find a product<input type="search" maxlength="100" placeholder="Name or SKU"></label><button>Search</button></form>
+        <label class="check" id="consent-label" hidden><input id="consent" type="checkbox"> Allow this shop to count campaign visits, carts and purchases.</label>
+        <div id="products"></div><button id="more" hidden class="quiet">More products</button>
+      </div>
+      <section id="basket">
+        <h2>Your cart</h2><div id="items"></div><strong id="cart-total" aria-live="polite"></strong>
+        <form id="order" method="post" hidden>
+          <label>Name<input name="buyer" maxlength="100" required autocomplete="name"></label>
+          <label>Phone number<input name="phone" type="tel" pattern="[+]?[0-9]{9,15}" placeholder="+255…" required autocomplete="tel"></label>
+          <label>Receive goods<select id="delivery"><option value="pickup">Collect in store</option></select></label>
+          <label hidden id="destination">Delivery address<input name="address" maxlength="300" autocomplete="street-address" disabled></label>
+          <small>The shop will confirm availability. No money is taken now. Share your details only for order handling.</small>
+          <label class="check"><input name="confirmed" type="checkbox" required> I confirm the order and total.</label>
+          <button>Request order</button>
+        </form>
+        <p role="alert" id="cart-error"></p>
+      </section>
+    </div>
+  </section>
+  <noscript>Enable JavaScript to shop.</noscript>
+</main>
+</body>
+</html>

@@ -8,6 +8,8 @@ def test_workspace_assets_are_public_but_contain_no_session_data():
         ("/workspace/app.css", "text/css"),
         ("/workspace/app.js", "javascript"),
         ("/workspace/retail.js", "javascript"),
+        ("/workspace/shop.js", "javascript"),
+        ("/store/example/", "text/html"),
         ("/workspace/operations.js", "javascript"),
         ("/workspace/payables.js", "javascript"),
     ):

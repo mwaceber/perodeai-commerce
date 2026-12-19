@@ -113,6 +113,9 @@ REST_FRAMEWORK = {
 
 SPECTACULAR_SETTINGS = {
     "ENUM_NAME_OVERRIDES": {
+        "KindEnum": ["view", "cart", "spend", "attribution", "review"],
+        "MethodEnum": ["cash", "mobile_money", "bank_transfer", "card"],
+        "CollectionMethodEnum": ["mobile_money", "bank_transfer"],
         "LanguageCodeEnum": ["en", "sw"],
         "BranchStatusEnum": ["active", "inactive"],
         "MembershipStatusEnum": ["active", "revoked"],

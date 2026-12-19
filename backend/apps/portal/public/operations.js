@@ -1,6 +1,7 @@
 "use strict";
 
 const operationTitles = {
+  online:["Online store","Manage your storefront, orders and campaign results.","Continue"],
   purchasing:["Purchasing","Manage supplier terms, commitments and physical returns.","Continue"],
   customers:["Customers","Manage customer details and voluntary loyalty membership.","Save customer"],
   inventory:["Manage stock","Review the actual warehouse and lot before moving stock.","Post movement"],
@@ -10,6 +11,7 @@ const operationTitles = {
 };
 
 const activities = {
+  online:{settings:"Store settings",online_orders:"Review orders",campaigns:"Campaigns and conversions",unsettled:"Unmatched payments",settlements:"Reconcile statement"},
   purchasing:{supplier_create:"Add supplier",supplier_edit:"Edit supplier and terms",order_create:"Create purchase order",orders:"Review and approve orders",purchase_return:"Return goods to supplier"},
   customers:{customer_create:"Add customer",customer_edit:"Customer history and loyalty"},
   inventory:{stocktake:"Count a lot",transfer:"Transfer between warehouses",adjustment:"Adjust stock",counts:"Count history"},
@@ -99,10 +101,14 @@ function operationsPanel(save,error) {
   }
   function command() {
     if (!pending || !confirm.checked) throw new Error("review");
-    return {route:"operations/" + pending.action,data:{...pending.read(),confirmed:true}};
+    return {route:pending.action.startsWith("shop/") ? pending.action : "operations/" + pending.action,data:{...pending.read(),confirmed:true}};
   }
   const success = result => {
-    const labels = {supplier_create:"Supplier added",supplier_edit:"Supplier updated",order_create:"Draft created",
+    if (result.action==="shop_settlements") return result.matched+" matched"+(result.exceptions.length ? " · Rows "+result.exceptions.join(", ") : "");
+    if (result.action==="shop_fulfil") return "Order "+result.state+(result.receipt_number ? " · Sale "+result.receipt_number : "");
+    const labels = {shop_publish:"Store settings saved",shop_campaign:"Campaign saved",shop_spend:"Spend recorded",
+      shop_fiscal:"Fiscal reference recorded",shop_bill:"BillPay number available on order",shop_collect:"Payment verified and recorded",
+      supplier_create:"Supplier added",supplier_edit:"Supplier updated",order_create:"Draft created",
       order_approve:"Order approved",order_place:"Order marked as placed",order_cancel:"Order cancelled",
       order_close_short:"Order closed short",purchase_return:"Goods returned",transfer:"Stock transferred",
       adjustment:"Stock adjusted",stocktake:"Count recorded",customer_create:"Customer added",customer_edit:"Customer updated",
@@ -584,11 +590,153 @@ function operationsPanel(save,error) {
   function scaledSigned(text) {
     return (text.startsWith("-") ? -1n : 1n)*scaled(text.replace(/^-/,""),6);
   }
+  function shopLink(area,slug,code) {
+    const link=element("a",location.origin+"/store/"+slug+"/"+(code ? "?campaign="+encodeURIComponent(code) : ""));
+    link.href=link.textContent;
+    link.target="_blank";
+    link.rel="noopener noreferrer";
+    area.append(link);
+  }
+  function publication(area,cfg) {
+    heading(area,cfg.published ? "Live storefront" : "Private · store offline");
+    if (cfg.published) shopLink(area,cfg.slug);
+    if (business.selectedOptions[0].dataset.role!=="owner") return note(area,"Only the owner can change publication.");
+    const warehouse=warehouses(area,"Stock source","warehouse");
+    if (cfg.warehouse_id) warehouse.value=cfg.warehouse_id;
+    if (cfg.warehouse_id && !warehouse.value) warehouse.add(new Option("Inactive · unpublish or change",cfg.warehouse_id,true,true));
+    const intro=control(area,"Store introduction and pickup instructions","intro","text",cfg.introduction,false);
+    intro.maxLength=300;
+    const delivery=control(area,"Allow delivery at the displayed total","delivery","checkbox",cfg.delivery,false);
+    const published=control(area,"Publish this store","publish","checkbox",cfg.published,false);
+    prepare("shop/publish","Save storefront",()=>({revision:cfg.revision,warehouse_id:value(warehouse),
+      introduction:value(intro),delivery:delivery.checked,published:published.checked}),
+      "I understand that publishing lists all eligible products and prices from this warehouse, including future additions.");
+  }
+  function campaign(area,cfg,row) {
+    if (row.code) {
+      shopLink(area,cfg.slug,row.code);
+      heading(area,row.views+" views · "+row.carts+" carts · "+row.orders+" accepted orders");
+      note(area,"Opt-in only. Views and carts count once per page visit. Repeat orders can count separately.");
+      note(area,"Net sales "+money(row.revenue)+" · Gross profit "+money(row.profit)+" · Spend "+money(row.spend));
+    }
+    const mode=select(area,"Activity","campaign-action",row.code ? {edit:"Edit campaign",spend:"Log new spend"} : {edit:"Create campaign"});
+    const part=box(area);
+    mode.onchange=()=>{
+      part.replaceChildren();
+      if (mode.value==="spend") {
+        const cost=amount(part,"Additional spend","spend");
+        return prepare("shop/spend","Log spend",()=>({code:row.code,amount:value(cost)}),
+          "This is new marketing spend for analytics only.");
+      }
+      const code=control(part,"Campaign code · A–Z, 0–9, dash or underscore","code","text",row.code);
+      code.readOnly=!!row.code;
+      code.pattern="[A-Z0-9_\\-]{1,32}";
+      const title=control(part,"Title","campaign-title","text",row.title);
+      title.maxLength=120;
+      const active=control(part,"Enable tracking for consenting visitors","active","checkbox",row.active,false);
+      prepare("shop/campaign","Save campaign",()=>({code:value(code),title:value(title),active:active.checked,revision:row.revision || 0}));
+    };
+    mode.onchange();
+  }
+  function settlementBatch(area) {
+    heading(area,"Match a verified statement");
+    note(area,"Paste up to 100 rows without a header or quotes. Use mobile_money or bank_transfer and YYYY-MM-DD.");
+    const label=element("label","Order UUID, method, reference, currency, gross, fee, net, date");
+    const rows=element("textarea","");
+    rows.rows=6;
+    rows.required=true;
+    rows.id="op-statement";
+    label.append(rows);
+    area.append(label);
+    const fields=["order_id","method","reference","currency","gross","fee","net","settled_on"];
+    prepare("shop/settlements","Match payments",()=>({entries:value(rows).split(/\r?\n/).map(line=>{
+      const cells=line.split(",");
+      if (cells.length!==fields.length) throw new Error("review");
+      return Object.fromEntries(fields.map((field,i)=>[field,cells[i].trim()]));
+    })}),"I checked the source statement. Matches are final and do not post fees to the ledger.");
+  }
+  function onlineOrder(area,cfg,row) {
+    const order_id=row.id;
+    heading(area,row.state+" · "+money(row.total)+" · "+row.warehouse);
+    note(area,order_id+" · "+new Date(row.created_at).toLocaleString());
+    note(area,row.buyer+" · "+row.phone+" · "+(row.address || "Pickup"));
+    for (const line of row.items) note(area,line.sku+" · "+line.name+" · "+decimal(line.quantity)+" × "+money(line.unit_price));
+    if (row.receipt) {
+      heading(area,row.receipt+" · Due "+money(row.due)+" · Return credit "+money(row.credit));
+      note(area,"Use Customer invoices for manual receipts, returns and refunds. Issue any required fiscal document externally.");
+      if (row.fiscal_reference) note(area,"Fiscal reference · "+row.fiscal_reference);
+      if (row.bill_number) note(area,"BillPay · "+row.bill_number);
+      for (const p of row.payments) note(area,[p.method,p.reference,money(p.amount),
+        p.date ? p.date+" · Net "+money(p.net)+" · Fee "+money(p.fee) : p.method==="cash" ? "" : "Unmatched"].filter(Boolean).join(" · "));
+    }
+    const moves={requested:{accepted:"Accept and record sale",cancelled:"Decline request"},accepted:{ready:"Mark packed and ready"},
+      ready:row.address ? {dispatched:"Dispatch delivery"} : {fulfilled:"Confirm pickup"},dispatched:{fulfilled:"Confirm delivery"}};
+    const choices={...moves[row.state]};
+    if (choices.fulfilled && scaled(row.due,2)>0n) {
+      delete choices.fulfilled;
+      note(area,"Collect the outstanding balance before confirming handover.");
+    }
+    if (row.sale_id && !row.fiscal_reference) choices.fiscal="Record external fiscal reference";
+    if (cfg.billpay && row.currency==="TZS" && row.sale_id && scaled(row.due,2)===scaled(row.total,2)) {
+      if (row.bill_number) choices.collect="Verify BillPay payment";
+      else choices.bill="Request ClickPesa BillPay number";
+    }
+    if (!Object.keys(choices).length) return;
+    const mode=select(area,"Next action","next",{"":"Choose…",...choices});
+    const part=box(area);
+    mode.onchange=()=>{
+      reset();
+      part.replaceChildren();
+      const state=mode.value,label=choices[state];
+      if (!state) return;
+      if (state==="fiscal") {
+        const ref=control(part,"Reference on the issued fiscal document","fiscal");
+        return prepare("shop/fiscal",label,()=>({order_id,reference:value(ref)}),"I verified the external receipt. This reference can be recorded once.");
+      }
+      if (state==="bill") return prepare("shop/bill",label,()=>({order_id}),"I authorize creating a live control number for the full balance.");
+      if (state==="collect") {
+        const method=select(part,"Channel on provider statement","channel",{"":"Choose…",mobile_money:"Mobile money",bank_transfer:"Bank transfer"});
+        const payment=control(part,"Payment reference","payment");
+        return prepare("shop/collect",label,()=>({order_id,method:method.value,payment:value(payment)}),
+          "I verified the channel. A successful provider lookup records the full payment.");
+      }
+      prepare("shop/fulfil",label,()=>({order_id,state}),state==="accepted"
+        ? "I confirmed the order with the buyer. Accepting completes a sale, deducts stock and creates a receivable."
+        : "I verified this order and its next status.");
+    };
+  }
+  function storefront(area,mode,offset=0) {
+    const read=query=>api(root()+"retail/shop/review/",query);
+    guard(area,async()=>{
+      const cfg=await read({section:"settings"});
+      if (!area.isConnected) return;
+      if (mode==="settings") return publication(area,cfg);
+      if (mode==="settlements") return settlementBatch(area);
+      if (mode==="campaigns" && !cfg.revision) return note(area,"Save store settings first. The store can stay offline.");
+      const {items,has_more}=await read({section:mode,offset});
+      if (!area.isConnected) return;
+      function page(start) {
+        reset();
+        area.replaceChildren();
+        storefront(box(area),mode,start);
+      }
+      if (offset) button(area,"Previous page",()=>page(offset-50));
+      if (has_more) button(area,"Next page",()=>page(offset+50));
+      if (mode==="campaigns") {
+        const rows=[{id:"+",title:"Create campaign"},...items.map(r=>({...r,id:r.code}))];
+        return directory(area,rows,"Campaign",r=>r.title+(r.code ? " · "+r.code+(r.active ? "" : " · Paused") : ""),
+          (part,r)=>campaign(part,cfg,r));
+      }
+      directory(area,items,"Order",r=>[r.state,r.buyer,r.id.slice(0,8),money(r.total)].join(" · "),
+        (part,r)=>onlineOrder(part,cfg,r));
+    });
+  }
   function changeActivity() {
     generation++;
     reset();
     content.replaceChildren();
     const part = box(content), mode = menu.value;
+    if (Object.hasOwn(activities.online,mode)) return storefront(part,mode==="online_orders" ? "orders" : mode);
     switch (mode) {
       case "supplier_create": return supplier(part);
       case "supplier_edit": return finder(part,"suppliers","Supplier",supplierName,supplier);

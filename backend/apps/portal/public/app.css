@@ -40,9 +40,9 @@ h1 + p, h2 + p { color: var(--muted) }
 .summary { display: grid; grid-template-columns: 1.5fr 1.3fr 1fr; gap: 1rem }
 article, aside, #panel, .history { padding: clamp(1.1rem,2.3vw,2rem); background: white; border-radius: 1.3rem; border: 1px solid var(--line); min-width: 0 }
 article { display: grid; align-content: space-between; gap: 1.2rem; font-size: .95rem; font-weight: 550 }
-article:first-child { background: var(--pine); color: white }
+.summary article:first-child { background: var(--pine); color: white }
 strong { display: block; font-size: clamp(1.36rem,2.25vw,2.3rem); line-height: 1.2; letter-spacing: -.04em; font-variant-numeric: tabular-nums }
-article:first-child strong { color: var(--acid) }
+.summary article:first-child strong { color: var(--acid) }
 aside { background: var(--acid); border-color: transparent; display: grid; align-content: space-between; gap: 1.3rem }
 aside p { font-size: clamp(1.15rem,1.7vw,1.5rem); font-weight: 570; line-height: 1.35; letter-spacing: -.03em }
 nav { gap: .3rem; flex-wrap: wrap }
@@ -145,3 +145,29 @@ fieldset { margin: 0; border: 0; padding: 0 }
 #access-form { display: grid; gap: 1rem }
 #session { flex-wrap: wrap }
 #access-feedback { color: #8a2f0d }
+#shop header a { color: var(--pine); font-weight: 700 }
+.market-head { background: var(--pine); color: white; border-radius: 1.4rem; padding: clamp(1.6rem,5vw,3.3rem); margin: 1rem 0 2rem }
+.market-head .label { color: var(--acid) }
+.market-head h1 + p { color: white; margin-top: .6rem; max-width: 48rem }
+#shelves { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(18rem,1fr); gap:1.6rem; align-items:start }
+#products { display:grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap:1rem; margin-block:1rem }
+#products article { padding:1.25rem; gap:.65rem; grid-template-columns:minmax(0,1fr) }
+#products h2 { font-size:1.23rem }
+#products strong,#cart-total { color:var(--pine); font-size:1.14rem }
+#cart-total { display:block; margin-block:1rem }
+#items > div { display:flex; align-items:center; gap:.55rem; padding-block:.8rem; border-bottom:1px solid var(--line) }
+#items span { flex:1; min-width:0 }
+#items input { width:5.5rem; padding:.4rem }
+#items button { padding:.45rem; font-size:.86rem }
+#basket,#tracking { background:white; padding:1.35rem; border:1px solid var(--line); border-radius:1rem }
+#basket { min-width:0; scroll-margin-top:1rem }
+#order { display:grid; gap:.9rem }
+#order > label,#order input { min-width:0 }
+#cart-error { color:#962d15 }
+#progress,#cart-error,#consent-label { margin-top:.8rem }
+#tracking .tools { margin-top:1rem }
+#shop-message:empty { display:none }
+#retail textarea { min-height:10rem }
+@media (max-width:760px) { #shelves { grid-template-columns:minmax(0,1fr) } }
+.op-group textarea { width:100%; font:inherit; padding:.65rem; border:1px solid currentColor; border-radius:.5rem; resize:vertical }
+.op-group a { overflow-wrap:anywhere; color:inherit; text-decoration:underline }
