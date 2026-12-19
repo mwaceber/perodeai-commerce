@@ -191,6 +191,20 @@ def test_ledger_privileges_immutability_and_line_sealing(book):
             """
         ).fetchone()[0]
         assert protected == 5
+        # The deferred check needs to read ledger lines after the runtime
+        # command returns, even on PostgreSQL 16. Keep it trigger-only.
+        assert admin.execute(
+            """
+            SELECT prosecdef, pg_get_userbyid(proowner), proconfig,
+                   has_function_privilege('perodeai_app', oid, 'EXECUTE')
+            FROM pg_proc WHERE oid='commerce_finance.check_journal()'::regprocedure
+            """
+        ).fetchone() == (
+            True,
+            "perodeai_owner",
+            ["search_path=pg_catalog, pg_temp"],
+            False,
+        )
         for statement in (
             "UPDATE commerce_finance.journals SET reference = reference",
             "UPDATE commerce_finance.commands SET action = action",

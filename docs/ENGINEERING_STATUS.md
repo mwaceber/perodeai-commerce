@@ -84,3 +84,7 @@ Build a retry-safe catalogue-to-checkout workflow for the retail workspace, incl
 ### Synchronization checkpoint
 
 The workspace and browser regression are in `5fdaa33`, following `dcb44ac`, `54e8b16` and `d3ce64b` on approved main. The staged-index scan passed before every commit. On 19 December, a second scan passed immediately before `git push origin HEAD:refs/heads/main`. The push failed before authentication. HTTPS had no username provider, GitHub CLI had no verified login and SSH host verification failed. No remote update or hosted CI run was confirmed. The GitHub connector can create separate remote commits but cannot publish these exact local Git objects. Resume with an authenticated Git transport, recheck origin/main, scan the index again and use an ordinary fast-forward push. Verify remote SHA and workflow before staging. Do not force or rewrite history.
+
+### 19 December · GitHub synchronization resumed
+
+GitHub CLI authentication succeeded and the five commits through `82df45f` reached origin/main. Hosted run 50436755960 built the container but failed nine PostgreSQL 16 tests at deferred journal posting with SQLSTATE 42501. The restricted runtime cannot select ledger lines once the posting function returns. Migration accounting.0003 sets the balance trigger function to run as its owner with the existing fixed search path and private execution privileges. Added a privilege regression. Ten focused accounting, commercial and rollback tests passed locally on PostgreSQL 18.7.
