@@ -2,7 +2,7 @@
 
 // Keep quantities, line rounding and tenders exact through the JSON boundary.
 function scaled(value, places) {
-  if (!/^[0-9]{1,14}([.][0-9]{1,6})?$/.test(value)) throw new Error("number");
+  if (!/^[0-9]{1,26}([.][0-9]{1,6})?$/.test(value) || (places > 2 && value.split(".")[0].length > 14)) throw new Error("number");
   const [whole, fraction = ""] = value.split(".");
   if (fraction.length > places) throw new Error("number");
   return BigInt(whole + fraction.padEnd(places, "0"));
@@ -21,10 +21,11 @@ function retailWorkspace() {
   const tasks = {
     products: ["Add product", "Create an active product with one variant and a default lot.", "Create product"],
     warehouses: ["Add warehouse", "Choose where your team will keep this stock.", "Create warehouse"],
-    receipts: ["Receive stock", "Record stock received directly. Use procurement for deliveries against purchase orders.", "Record receipt"],
-    checkout: ["New sale", "Record one verified payment. This does not initiate a transfer.", "Complete sale"]
+    receipts: ["Receive stock", "Record stock received directly. For a purchase order, choose Receive order instead.", "Record receipt"],
+    "supplier-receipts": ["Receive order", "Enter delivered quantities only. Leave undelivered lines blank. Use a separate receipt for each lot on the same line.", "Receive delivery"],
+    checkout: ["New sale", "Record verified funds. This does not initiate a transfer.", "Complete sale"]
   };
-  const section = {products: "product", warehouses: "warehouse", receipts: "receipt", checkout: "checkout"};
+  const section = {products: "product", warehouses: "warehouse", receipts: "receipt", "supplier-receipts":"order", checkout: "checkout"};
   let generation = 0, searchNumber = 0, task, options, items = [], busy = false;
   let path, storageKey;
   function savedKey() {
@@ -47,12 +48,13 @@ function retailWorkspace() {
     searchNumber++;
     modal.close();
     form.reset();
+    clearDetails();
     cart.clear();
     items = [];
     options = null;
     path = storageKey = null;
     busy = false;
-    for (const select of [warehouse, lot, field("branch_id"), field("customer_id")]) select.replaceChildren();
+    for (const select of [warehouse, lot, field("branch_id")]) select.replaceChildren();
     for (const id of ["outcome", "task-error", "cart", "total", "availability"]) byId(id).replaceChildren();
     byId("resolve").hidden = true;
   }
@@ -61,10 +63,13 @@ function retailWorkspace() {
     return ({
       "400": "Check quantities, prices, payment details and required fields.",
       "403": "Access changed. Reload and sign in again.",
-      "409": "Check for a duplicate code or reference, changed price or insufficient stock. Refresh before trying again.",
+      "409": "Check for a duplicate code or reference, changed price, outstanding order quantity or insufficient stock. Refresh before trying again.",
       number: "Enter a positive quantity in the correct unit and check the price.",
       stock: "There are not enough available units at this warehouse.",
       cart: "Add at least one priced product to this sale first.",
+      balance: "Enter a positive amount for each payment. Together they must match the sale total.",
+      reference: "Use a distinct verified reference for each electronic payment of the same type.",
+      delivery: "Choose a stock lot and enter a positive quantity within the outstanding balance for at least one line.",
       blocked: "Allow browser storage to protect against duplicate requests."
     })[code] || "Unable to load. Check your connection, then reopen this form.";
   }
@@ -88,12 +93,196 @@ function retailWorkspace() {
     byId("check-result").focus();
   }
 
-  function paymentFields() {
-    const electronic = field("method").value !== "cash";
-    byId("payment-ref").hidden = !electronic;
-    field("external_reference").required = electronic;
-    field("external_reference").value = "";
+  const payments = byId("payments");
+  const expenses = byId("expenses");
+  const order = field("purchase_order_id");
+  const orderLines = byId("order-lines");
+  const customer = field("customer_id");
+  const clone = id => byId(id).content.firstElementChild.cloneNode(true);
+  let directoryNumber = 0, detailNumber = 0;
+
+  function clearDetails() {
+    directoryNumber++;
+    detailNumber++;
+    for (const node of [payments, expenses, customer, order, orderLines, byId("orders-status"),
+      byId("customers-status"), byId("balance")]) node.replaceChildren();
+    byId("add-expense").disabled = false;
+  }
+
+  function directory(resource, select, placeholder, label) {
+    const input = byId(resource + "-search");
+    const status = byId(resource + "-status");
+    const more = byId(resource + "-more");
+    let search, offset;
+    async function load(append = false) {
+      const seq = ++directoryNumber;
+      more.hidden = true;
+      status.textContent = "Searching…";
+      if (!append) {
+        search = input.value.trim();
+        offset = 0;
+        // Preserve the explicit selection across searches, including failed requests.
+        const selected = select.value && select.selectedOptions[0];
+        select.replaceChildren(new Option(placeholder,""));
+        if (selected) {
+          select.add(selected);
+          select.value = selected.value;
+        }
+      }
+      try {
+        const data = await api(path + "lookup/", {resource,search,offset});
+        if (seq !== directoryNumber) return;
+        const ids = new Set([...select.options].map(o => o.value));
+        for (const row of data.items) {
+          if (!ids.has(row.id)) select.add(new Option(label(row),row.id));
+        }
+        offset += data.items.length;
+        status.textContent = offset ? offset + (data.has_more ? "+ matches" : " found") : "No matches.";
+        if (select.value) status.textContent += " Current selection kept.";
+        more.hidden = !data.has_more;
+      } catch (e) {
+        if (seq === directoryNumber) status.textContent = message(e.message);
+      }
+    }
+    byId(resource + "-find").onclick = () => load();
+    more.onclick = () => load(true);
+    input.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); load(); } };
+    return load;
+  }
+
+  const findCustomers = directory("customers",customer,"Walk-in customer",
+    c => [c.display_name,c.external_reference || c.id.slice(0,8)].join(" · "));
+  const findOrders = directory("orders",order,"Choose an open order",
+    p => [p.id.slice(0,8),p.supplier,p.code,p.warehouse,p.warehouse_code,p.expected_delivery_date].join(" · "));
+
+  order.onchange = async () => {
+    const seq = ++detailNumber;
+    const purchase_order_id = order.value;
+    field("delivery_reference").value = "";
+    expenses.replaceChildren();
+    byId("add-expense").disabled = false;
+    orderLines.replaceChildren();
+    error.textContent = "";
+    if (!purchase_order_id) return;
+    orderLines.textContent = "Loading order…";
+    try {
+      const data = await api(path + "lookup/", {resource:"lines",purchase_order_id});
+      if (seq !== detailNumber) return;
+      orderLines.replaceChildren(element("small",order.selectedOptions[0].text));
+      if (!data.items.length) orderLines.append("No open lines. Refresh the order list.");
+      for (const line of data.items) {
+        const row = clone("delivery-row");
+        row.querySelector("strong").textContent = line.sku + " · " + line.description;
+        row.querySelector("small").textContent = decimal(line.remaining) + " " + line.unit_code +
+          " outstanding · " + money(line.unit_cost) + " per " + line.unit_code;
+        const select = row.querySelector("select");
+        fill(select,line.lots);
+        if (line.lots.length !== 1) select.prepend(new Option(line.lots.length ? "Choose lot" : "No eligible lots","",true,true));
+        row.querySelector("input").disabled = !line.lots.length;
+        row.dataset.line = line.id;
+        row.dataset.remaining = line.remaining;
+        orderLines.append(row);
+      }
+    } catch (e) {
+      if (seq === detailNumber) orderLines.textContent = message(e.message);
+    }
+  };
+
+  byId("add-expense").onclick = () => {
+    const row = clone("expense-row");
+    row.querySelector("button").onclick = () => { row.remove(); byId("add-expense").disabled = false; };
+    expenses.append(row);
+    byId("add-expense").disabled = expenses.childElementCount >= 30;
+    row.querySelector("select").focus();
+  };
+
+  function delivery() {
+    const lines = [];
+    for (const row of orderLines.querySelectorAll(".entry")) {
+      const quantity = row.querySelector("input").value.trim();
+      if (!quantity) continue;
+      const lot_id = row.querySelector("select").value;
+      const count = scaled(quantity,6);
+      if (!lot_id || count <= 0n || count > scaled(row.dataset.remaining,6)) throw new Error("delivery");
+      lines.push({purchase_order_line_id:row.dataset.line,lot_id,quantity});
+    }
+    if (!lines.length) throw new Error("delivery");
+    return {purchase_order_id:order.value,delivery_reference:field("delivery_reference").value.trim(),lines,
+      expenses:[...expenses.children].map(row => {
+        const [amount,description,supplier] = row.querySelectorAll("input");
+        if (scaled(amount.value.trim(),options.scale) <= 0n) throw new Error("number");
+        return {expense_type:row.querySelector("select").value,amount:amount.value.trim(),
+          description:description.value.trim(),charged_by_supplier:supplier.checked};
+      })};
+  }
+
+  function tenderState() {
+    let remaining = cartTotal();
+    const rows = [...payments.children].map(row => {
+      const method = row.querySelector("select").value;
+      const [amount,reference] = row.querySelectorAll("input");
+      const value = amount.value.trim();
+      const units = value ? scaled(value,options.scale) : 0n;
+      remaining -= units;
+      return {method,amount:value,external_reference:reference.value.trim() || null,units};
+    });
+    return {remaining,rows};
+  }
+
+  function showBalance() {
     field("confirmed").checked = false;
+    const label = byId("balance");
+    try {
+      const {remaining,rows} = tenderState();
+      if (remaining < 0n) label.textContent = "Over by " + money(formatAmount(-remaining));
+      else if (remaining > 0n) label.textContent = "Still due " + money(formatAmount(remaining));
+      else label.textContent = rows.every(r => r.units > 0n) ? "Fully allocated" : "Enter each payment amount.";
+    } catch {
+      label.textContent = "Check amount precision for " + options.currency + ".";
+    }
+  }
+
+  function updatePayments() {
+    const single = payments.childElementCount === 1;
+    for (const row of payments.children) {
+      const amount = row.querySelector("input");
+      row.querySelector("button").hidden = single;
+      amount.readOnly = single;
+      if (single) amount.value = formatAmount(cartTotal());
+    }
+    byId("split").disabled = payments.childElementCount >= 20;
+    showBalance();
+  }
+
+  function addPayment() {
+    const row = clone("payment-row");
+    const method = row.querySelector("select");
+    const [amount,reference] = row.querySelectorAll("input");
+    if (payments.childElementCount === 1) payments.querySelector("input").value = "";
+    method.onchange = () => {
+      reference.parentElement.hidden = method.value === "cash";
+      reference.required = method.value !== "cash";
+      reference.value = "";
+      showBalance();
+    };
+    amount.oninput = amount.onchange = reference.oninput = reference.onchange = showBalance;
+    row.querySelector("button").onclick = () => { row.remove(); updatePayments(); };
+    payments.append(row);
+    updatePayments();
+  }
+
+  function tenders() {
+    const {remaining,rows} = tenderState();
+    if (!rows.length || remaining !== 0n || rows.some(r => r.units <= 0n)) throw new Error("balance");
+    const refs = new Set();
+    return rows.map(({method,amount,external_reference}) => {
+      if (method !== "cash") {
+        const ref = method + ":" + external_reference;
+        if (!external_reference || refs.has(ref)) throw new Error("reference");
+        refs.add(ref);
+      }
+      return {method,amount,external_reference};
+    });
   }
 
   function fill(select, rows) {
@@ -111,6 +300,7 @@ function retailWorkspace() {
     }
     task = action;
     form.reset();
+    clearDetails();
     cart.clear();
     items = [];
     error.textContent = "";
@@ -136,6 +326,7 @@ function retailWorkspace() {
       if (ticket !== generation) return;
       byId("task-note").textContent = note + (action === "warehouses" ? "" : " Currency " + options.currency + ".");
       if (action === "warehouses") fill(field("branch_id"), options.branches);
+      if (action === "supplier-receipts") await findOrders();
       if (stock) {
         if (!options.warehouses.length) {
           byId("task-note").textContent = "Add a warehouse for this business first.";
@@ -146,12 +337,9 @@ function retailWorkspace() {
         byId("add-line").hidden = action !== "checkout";
         lot.required = field("quantity").required = action === "receipts";
         if (action === "checkout") {
-          const customers = await api(root() + "sales/customers/?limit=100");
+          await findCustomers();
           if (ticket !== generation) return;
-          field("customer_id").replaceChildren(new Option("Walk-in customer",""),
-            ...customers.map(c => new Option(c.display_name + " · " + c.id.slice(0,8),c.id)));
-          if (customers.length === 100) byId("task-note").textContent += " Showing the first 100 customers.";
-          paymentFields();
+          addPayment();
           renderCart();
         }
         await loadItems();
@@ -196,9 +384,12 @@ function retailWorkspace() {
     return (gross + divisor / 2n) / divisor;
   }
 
-  function total() {
-    const digits = [...cart.values()].reduce((sum,row) => sum + lineAmount(row),0n)
-      .toString().padStart(options.scale + 1,"0");
+  function cartTotal() {
+    return [...cart.values()].reduce((sum,row) => sum + lineAmount(row),0n);
+  }
+
+  function formatAmount(units) {
+    const digits = units.toString().padStart(options.scale + 1,"0");
     if (!options.scale) return digits;
     return digits.slice(0,-options.scale) + "." + digits.slice(-options.scale);
   }
@@ -215,8 +406,8 @@ function retailWorkspace() {
       line.append(remove);
       list.append(line);
     }
-    byId("total").textContent = "Total " + money(total());
-    field("confirmed").checked = false;
+    byId("total").textContent = "Total " + money(formatAmount(cartTotal()));
+    updatePayments();
     warehouse.disabled = cart.size > 0;
   }
 
@@ -253,14 +444,14 @@ function retailWorkspace() {
     if (task === "warehouses") {
       return {branch_id:value("branch_id"),name:value("warehouse_name"),code:value("code").toUpperCase()};
     }
+    if (task === "supplier-receipts") return delivery();
     const warehouse_id = warehouse.value;
     if (task === "receipts") {
       const {item, qty} = selection();
       return {warehouse_id,lot_id:item.lot_id,quantity:qty,unit_cost:value("unit_cost"),reason:value("reason")};
     }
-    if (!cart.size || BigInt(total().replace(".","")) === 0n) throw new Error("cart");
-    return {warehouse_id, customer_id:value("customer_id") || null,method:value("method"),
-      external_reference:value("external_reference") || null,payment_amount:total(),
+    if (!cart.size || cartTotal() === 0n) throw new Error("cart");
+    return {warehouse_id,customer_id:customer.value || null,payments:tenders(),
       confirmed:field("confirmed").checked,
       lines:[...cart].map(([lot_id,row]) => ({lot_id,quantity:row.quantity,unit_price:row.unit_price}))};
   }
@@ -270,8 +461,10 @@ function retailWorkspace() {
     switch (result.action) {
       case "product": return "Product " + result.sku + " is active.";
       case "warehouse": return "Warehouse added.";
-      case "receipt": return "Stock received. Operation " + result.operation_id.slice(0,8) + ".";
-      case "checkout": return "Sale " + result.receipt_number + " recorded · " + money(result.total);
+      case "receipt": return result.receipt_id
+        ? "Delivery received for order " + result.purchase_order_id.slice(0,8) + " · Receipt " + result.receipt_id.slice(0,8)
+        : "Stock received. Operation " + result.operation_id.slice(0,8) + ".";
+      case "checkout": return "Sale " + result.receipt_number + " recorded · " + money(result.total) + (result.payment_count > 1 ? " · " + result.payment_count + " payments" : "");
     }
   }
 
@@ -343,7 +536,7 @@ function retailWorkspace() {
     searchNumber++;
     form.reset();
     byId("cart").replaceChildren();
-    field("customer_id").replaceChildren();
+    clearDetails();
     cart.clear();
   };
   byId("dismiss").onclick = () => modal.close();
@@ -353,6 +546,10 @@ function retailWorkspace() {
   warehouse.onchange = byId("filter").onclick = loadItems;
   filter.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); loadItems(); } };
   lot.onchange = availability;
-  field("method").onchange = paymentFields;
+  customer.onchange = () => { field("confirmed").checked = false; };
+  byId("split").onclick = () => {
+    addPayment();
+    (payments.childElementCount === 2 ? payments.firstElementChild : payments.lastElementChild).querySelector("input").focus();
+  };
   return {clear,resume};
 }

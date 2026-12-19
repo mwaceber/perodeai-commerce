@@ -1,4 +1,4 @@
-# Engineering status · 18 December 2026
+# Engineering status · 19 December 2026
 
 ## Recovery and release gates
 
@@ -97,6 +97,26 @@ The new `portal.0001_retail` migration adds a private, immutable command registe
 
 The replay boundary is organization, actor and UUID. A different action or normalized payload under a committed key is rejected. A resolver acquiring the organization lock before a delayed request permanently closes its key. The browser stores an opaque pending key without form data. See frontend/README.md for recovery and workflow limits. Existing low-level catalogue endpoints have no new replay guarantee. Use the retail product command for this workflow.
 
-Focused cases include concurrent duplicate creation and checkout, cross-organization and employee denial, mismatched actor headers, duplicate SKU rollback, altered amounts, missing confirmation, receipt replay, late delivery, conservation and a dropped response after mobile checkout. A fresh browser session on a different device cannot recover the local pending key. Reconcile first. The next extension is searchable customer selection beyond the current 100-row page, supplier-order receipt UI and split tenders.
+Focused cases include concurrent duplicate creation and checkout, cross-organization and employee denial, mismatched actor headers, duplicate SKU rollback, altered amounts, missing confirmation, receipt replay, late delivery, conservation and a dropped response after mobile checkout. A fresh browser session on a different device cannot recover the local pending key. Reconcile first.
 
-Local verification on a new socket-only PostgreSQL 18.7 fixture passed **233 tests in 40.87 s**, including Chromium 159 with TEST_CHROME and TEST_CHROMEDRIVER. Browser checkout of two units at TZS 1,234.125 yielded TZS 2,468.25. After a simulated lost success response and reload, recovery returned the original receipt, one payment, one sale and two remaining units. Django check and migration drift, OpenAPI validation and byte comparison, both JavaScript syntax checks, Ruff, nine SQL suites and restore_checks.sql passed. Commercial and finance discrepancy counts were both zero. Synthetic restore verified 78 tables and 29 journals in 1.9 s. Both clusters stopped. Deployment still requires backup validation and review of all unapplied migrations in order.
+Local verification on a new socket-only PostgreSQL 18.7 fixture passed **233 tests in 40.87 s**, including Chromium 159 with TEST_CHROME and TEST_CHROMEDRIVER. Browser checkout of two units at TZS 1,234.125 yielded TZS 2,468.25. After a simulated lost success response and reload, recovery returned the original receipt, one sale and two remaining units. The previous browser assertion for payment count was inconclusive because the request omitted the sale ID. The new test below queries the actual sale. Django check and migration drift, OpenAPI validation and byte comparison, both JavaScript syntax checks, Ruff, nine SQL suites and restore_checks.sql passed. Commercial and finance discrepancy counts were both zero. Synthetic restore verified 78 tables and 29 journals in 1.9 s. Both clusters stopped. Deployment still requires backup validation and review of all unapplied migrations in order.
+
+
+## 19 December · supplier deliveries, customer search and split checkout
+
+The prior retail release `e7c1520` passed [hosted CI](https://github.com/mwaceber/perodeai-commerce/actions/runs/50437747660). This increment adds `portal.0002_supplier_and_split`. It preserves existing command keys and the single-payment format. Review the migration after `portal.0001_retail` and `procurement.0004_commercial_guards` on a backed-up staging copy before any deployment. The recovered database remains untouched.
+
+- Owner/admin POST `retail/lookup/` searches names and references inside one organization. Queries travel in the body. Tests cover literal wildcard characters, 104 customers, pagination, unauthorized access and foreign order IDs.
+- `retail/supplier-receipts/` sends quantities, eligible lots, delivery reference and optional landed expenses through procurement. Concurrent duplicates share one result. Over-receipt, duplicate delivery references and changed retries are rejected. The 375 px Chromium workflow loses the response after receiving two of five with freight and verifies three outstanding after recovery.
+- `retail/checkout/` accepts 1–20 confirmed payments totaling the authoritative sale exactly. Tests check changed prices, amount errors, missing references, concurrent retries, and rollback of the sale, first payment, journals and stock when the second reference conflicts. Chromium selects a searched customer, catches a TZS 0.01 shortfall, loses the successful response and reloads. Recovery verifies one sale, two units left, TZS 2,000 mobile money and TZS 468.25 cash against the recovered sale ID.
+- The only persistent recovery data is a scoped key. Keep the same browser and business for resolution. Use independent provider records for reconciliation. No provider was contacted.
+
+### Verification and next release gates
+
+From `backend/` on a disposable socket-only PostgreSQL 18.7 fixture with CI flags and matching Chromium and ChromeDriver, `python -m pytest -q tests/integration/test_retail.py tests/integration/test_workspace_browser.py` passed 7 tests. After additional isolation and reconciliation assertions, `python -m pytest -q --tb=short` on a fresh cluster passed **236 tests in 41.90 s**. The following checks also passed.
+
+- `python manage.py check`, `python manage.py makemigrations --check --dry-run`, and `python manage.py spectacular --api-version v1 --validate --fail-on-warn` with byte comparison to the committed contract.
+- `ruff check .`, `ruff format --check .`, `node --check apps/portal/public/app.js` and `node --check apps/portal/public/retail.js`.
+- Nine SQL security suites and `scripts/database/restore_checks.sql`. Both `operations.all_integrity_findings` and `commerce_finance.reconciliation` returned zero rows. The synthetic `scripts/database/restore_drill.py` verified 78 tables, 33 journals, role grants and reconciliation in 1.8 s. Both clusters stopped.
+
+Local verification is complete. Require the repository index scan (`python3 scripts/ci/scan_secrets.py`) before publication and check hosted PostgreSQL 16 CI on the pushed SHA. Staging and production remain unverified. Next, link these receipts to supplier invoice review and payable reconciliation in the workspace. Keep provider settlement and supervised recovery of real backups as separate release gates.

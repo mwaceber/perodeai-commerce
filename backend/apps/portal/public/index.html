@@ -66,6 +66,7 @@
     <div id="tasks" class="tools">
       <button data-task="products" class="quiet">＋ Add product</button>
       <button data-task="receipts" class="quiet">Receive stock</button>
+      <button data-task="supplier-receipts" class="quiet">Receive order</button>
       <button data-task="warehouses" class="quiet">Add warehouse</button>
       <button id="resolve" hidden>Check previous request</button>
       <span id="outcome" role="status"></span>
@@ -130,12 +131,28 @@
       <label>Cost per unit<input name="unit_cost" inputmode="decimal" placeholder="1800" required pattern="[0-9]{1,14}([.][0-9]{1,4})?"></label>
       <label>Source or delivery reference<input name="reason" maxlength="200" required></label>
     </fieldset>
+    <fieldset id="order-fields" hidden disabled>
+      <div class="finder"><label>Supplier, warehouse or order ID<input id="orders-search" maxlength="128"></label>
+        <button type="button" id="orders-find" class="quiet">Find</button></div>
+      <label>Purchase order<select name="purchase_order_id" required></select></label>
+      <small id="orders-status" role="status"></small>
+      <button type="button" class="quiet" id="orders-more" hidden>More orders</button>
+      <div id="order-lines"></div>
+      <label>Delivery reference<input name="delivery_reference" required maxlength="128"></label>
+      <div id="expenses"></div>
+      <button type="button" class="quiet" id="add-expense">Add delivery expense</button>
+    </fieldset>
     <fieldset id="checkout-fields" hidden disabled>
       <div id="cart"></div>
       <strong id="total" aria-live="polite"></strong>
+      <div class="finder"><label>Customer name or reference<input id="customers-search" maxlength="128" autocomplete="off"></label>
+        <button type="button" id="customers-find" class="quiet">Find</button></div>
       <label>Customer<select name="customer_id"></select></label>
-      <label>Payment method<select name="method"><option value="cash">Cash</option><option value="mobile_money">Mobile money</option><option value="bank_transfer">Bank transfer</option><option value="card">Card</option></select></label>
-      <label id="payment-ref" hidden>Confirmed payment reference<input name="external_reference" maxlength="128"></label>
+      <small id="customers-status" role="status"></small>
+      <button type="button" class="quiet" id="customers-more" hidden>More customers</button>
+      <div id="payments"></div>
+      <button type="button" class="quiet" id="split">Split payment</button>
+      <strong id="balance" role="status"></strong>
       <label class="check"><input name="confirmed" type="checkbox" required> I have verified receipt of the full amount.</label>
     </fieldset>
     <p id="task-error" role="alert"></p>
@@ -143,5 +160,35 @@
   </form>
   <div class="tools" id="recovery" hidden><button id="check-result">Check result</button></div>
 </dialog>
+<template id="payment-row">
+  <div class="entry">
+    <div class="pair">
+      <label>Payment method<select name="method"><option value="cash">Cash</option><option value="mobile_money">Mobile money</option><option value="bank_transfer">Bank transfer</option><option value="card">Card</option></select></label>
+      <label>Amount<input name="amount" required inputmode="decimal" maxlength="29"></label>
+    </div>
+    <label hidden>Confirmed payment reference<input name="external_reference" maxlength="128" autocomplete="off"></label>
+    <button type="button" class="quiet" hidden>Remove payment</button>
+  </div>
+</template>
+<template id="delivery-row">
+  <div class="entry">
+    <strong></strong><small></small>
+    <div class="pair">
+      <label>Stock lot<select></select></label>
+      <label>Received now<input inputmode="decimal" placeholder="Skip line" maxlength="21"></label>
+    </div>
+  </div>
+</template>
+<template id="expense-row">
+  <div class="entry">
+    <div class="pair">
+      <label>Expense<select><option value="freight">Freight</option><option value="handling">Handling</option><option value="insurance">Insurance</option><option value="nonrecoverable_duty">Nonrecoverable duty</option><option value="other">Other</option></select></label>
+      <label>Amount<input required inputmode="decimal" maxlength="29"></label>
+    </div>
+    <label>Description<input required maxlength="500"></label>
+    <label class="check"><input type="checkbox"> Charged by this supplier</label>
+    <button type="button" class="quiet">Remove expense</button>
+  </div>
+</template>
 </body>
 </html>

@@ -22,7 +22,12 @@ from apps.inventory.serializers import (
     UnitCostField,
     WarehouseCreateSerializer,
 )
-from apps.sales.serializers import PAYMENT_METHODS, PositiveAmountField
+from apps.procurement.serializers import GoodsReceiptSerializer
+from apps.sales.serializers import (
+    PAYMENT_METHODS,
+    PaymentInputSerializer,
+    PositiveAmountField,
+)
 from apps.tenancy.onboarding import actor_arguments, encode_payload, json_call
 
 
@@ -44,15 +49,38 @@ class RetailCheckoutSerializer(s.Serializer):
     warehouse_id = s.UUIDField()
     customer_id = s.UUIDField(default=None, allow_null=True)
     lines = RetailLineSerializer(many=True, min_length=1, max_length=100)
-    method = s.ChoiceField(choices=PAYMENT_METHODS)
-    payment_amount = PositiveAmountField()
+    payments = PaymentInputSerializer(
+        many=True, min_length=1, max_length=20, required=False
+    )
+    # Preserve the original payload shape for existing single-tender command keys.
+    method = s.ChoiceField(choices=PAYMENT_METHODS, required=False)
+    payment_amount = PositiveAmountField(required=False)
     external_reference = s.CharField(max_length=128, default=None, allow_null=True)
     confirmed = s.BooleanField()
 
     def validate(self, data):
         if not data["confirmed"]:
             raise ValidationError("Confirm receipt of funds first.")
-        if data["method"] != "cash" and not data["external_reference"]:
+        if "payments" in data:
+            if {"method", "payment_amount", "external_reference"}.intersection(
+                self.initial_data
+            ):
+                raise ValidationError(
+                    "Use payments or single payment fields, never both."
+                )
+            del data["external_reference"]
+            refs = [
+                (p["method"], p["external_reference"])
+                for p in data["payments"]
+                if p["external_reference"]
+            ]
+            if len(set(refs)) != len(refs):
+                raise ValidationError("Duplicate payment reference.")
+        elif "method" not in data or "payment_amount" not in data:
+            raise ValidationError(
+                "Payments or a single payment method and amount are required."
+            )
+        elif data["method"] != "cash" and not data["external_reference"]:
             raise ValidationError("A confirmed payment reference is required.")
         if len({row["lot_id"] for row in data["lines"]}) != len(data["lines"]):
             raise ValidationError("Consolidate duplicate lots.")
@@ -87,6 +115,48 @@ class RetailOptions(NoStoreAPIView):
         return Response(result)
 
 
+class RetailLookupSerializer(s.Serializer):
+    resource = s.ChoiceField(choices=["orders", "lines", "customers"])
+    search = s.CharField(max_length=128, allow_blank=True, default="")
+    offset = s.IntegerField(min_value=0, max_value=2147483647, default=0)
+    purchase_order_id = s.UUIDField(required=False)
+
+    def validate(self, data):
+        if (data["resource"] == "lines") != ("purchase_order_id" in data):
+            raise ValidationError("Supply a purchase order only for line lookup.")
+        return data
+
+
+class RetailLookup(NoStoreAPIView):
+    """Keep customer names and references out of access log URLs."""
+
+    parser_classes = [AccountingJSONParser]
+
+    @extend_schema(
+        operation_id="retail_lookup",
+        tags=["Retail"],
+        request=RetailLookupSerializer,
+        responses=OpenApiTypes.OBJECT,
+    )
+    def post(self, request, organization_id):
+        query = strict_validate(RetailLookupSerializer, request.data)
+        rows = json_call(
+            "SELECT platform.retail_lookup(%s,%s,%s,%s,%s,%s,%s,%s)::text",
+            [
+                *actor_arguments(request),
+                organization_id,
+                request_uuid(request),
+                query["resource"],
+                query["search"],
+                query["offset"],
+                query.get("purchase_order_id"),
+            ],
+        )
+        if query["resource"] == "lines":
+            return Response({"items": rows, "has_more": False})
+        return Response({"items": rows[:25], "has_more": len(rows) > 25})
+
+
 class RetailResultSerializer(s.Serializer):
     action = s.CharField()
     committed = s.BooleanField()
@@ -98,6 +168,9 @@ class RetailResultSerializer(s.Serializer):
     operation_id = s.UUIDField(required=False)
     warehouse_id = s.UUIDField(required=False)
     sale_id = s.UUIDField(required=False)
+    payment_count = s.IntegerField(required=False)
+    receipt_id = s.UUIDField(required=False)
+    purchase_order_id = s.UUIDField(required=False)
     receipt_number = s.CharField(required=False)
     total = s.CharField(required=False)
 
@@ -106,12 +179,12 @@ class ResolveSerializer(s.Serializer):
     """Return the committed outcome, or close an unseen key against late delivery."""
 
 
-def endpoint(action, serializer):
+def endpoint(action, serializer, *, operation=None):
     class RetailView(NoStoreAPIView):
         parser_classes = [AccountingJSONParser]
 
         @extend_schema(
-            operation_id="retail_" + action,
+            operation_id="retail_" + (operation or action),
             tags=["Retail"],
             parameters=[
                 OpenApiParameter(
@@ -174,6 +247,11 @@ urlpatterns = [
     path("products/", endpoint("product", RetailProductSerializer)),
     path("warehouses/", endpoint("warehouse", WarehouseCreateSerializer)),
     path("receipts/", endpoint("receipt", ReceiptSerializer)),
+    path("lookup/", RetailLookup.as_view()),
+    path(
+        "supplier-receipts/",
+        endpoint("receipt", GoodsReceiptSerializer, operation="supplier_receipt"),
+    ),
     path("checkout/", endpoint("checkout", RetailCheckoutSerializer)),
     path("resolve/", endpoint("resolve", ResolveSerializer)),
 ]

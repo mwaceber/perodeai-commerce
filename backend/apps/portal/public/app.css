@@ -111,3 +111,10 @@ fieldset { margin: 0; border: 0; padding: 0 }
   #tasks button { flex: 1 1 auto; padding: .6rem }
   #retail .pair { grid-template-columns: minmax(0,1fr) }
 }
+#order-lines, #payments, #expenses, .entry { display: grid; min-width: 0; gap: .8rem }
+#order-lines:empty, #expenses:empty, #balance:empty { display: none }
+.entry { background: #f1f8f5; border-inline-start: .22rem solid var(--pine); border-radius: .6rem; padding: .9rem; overflow-wrap: anywhere }
+.entry button { justify-self: end; font-size: .86rem; padding: .5rem }
+.entry input[readonly] { background: transparent; border-color: var(--line) }
+#retail small { overflow-wrap: anywhere }
+#balance { color: var(--pine) }

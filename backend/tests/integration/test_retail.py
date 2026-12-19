@@ -4,6 +4,8 @@ from uuid import uuid4
 
 import pytest
 
+from tests.integration import test_procurement as procurement
+from tests.integration import test_sales as sales
 from tests.integration.test_business_management import (
     accept_invitation,
     create_actor,
@@ -171,3 +173,174 @@ def test_checkout_conservation_and_lost_responses():
             "SELECT count(*) FROM commerce_finance.reconciliation WHERE organization_id=%s",
             [org],
         ).fetchone() == (0,)
+
+
+def test_order_receiving_is_scoped_partial_and_recoverable():
+    f = procurement.prepare()
+    owner, base = f["owner"], endpoint(f["org"])
+    order = procurement.placed_order(f, 5)
+    procurement.create_order(f)
+    other = endpoint(create_business(owner))
+
+    def lookup(resource, **params):
+        return write(owner, base + "lookup/", {"resource": resource, **params}).json()[
+            "items"
+        ]
+
+    assert [r["id"] for r in lookup("orders", search="development supplier")] == [order]
+    assert lookup("orders", search="%") == []
+    detail = {"resource": "lines", "purchase_order_id": order}
+    assert write(owner, other + "lookup/", detail).json()["items"] == []
+    stranger, _, _ = create_actor()
+    assert write(stranger, base + "lookup/", detail).status_code == 403
+    (line,) = lookup(**detail)
+    assert Decimal(line["remaining"]) == 5
+    assert line["lots"][0]["id"] == str(f["lot"])
+    payload = procurement.receipt_payload(
+        f,
+        order,
+        2,
+        expenses=[
+            {
+                "expense_type": "freight",
+                "amount": "500",
+                "charged_by_supplier": False,
+                "description": "Local delivery",
+            }
+        ],
+    )
+    key = str(uuid4())
+
+    def receive(client):
+        return command(client, base, "supplier-receipts/", payload, key)
+
+    assert receive(stranger).status_code == 403
+    assert command(owner, other, "supplier-receipts/", payload).status_code == 403
+    assert sorted(compete(owner, [receive, receive])) == [200, 201]
+    result = command(owner, base, "resolve/", {}, key).json()
+    assert result["receipt_id"] == receive(owner).json()["receipt_id"]
+    assert result["purchase_order_id"] == order
+    assert (
+        command(
+            owner,
+            base,
+            "supplier-receipts/",
+            payload | {"delivery_reference": "other"},
+            key,
+        ).status_code
+        == 409
+    )
+    assert command(owner, base, "supplier-receipts/", payload).status_code == 409
+    assert (
+        command(
+            owner, base, "supplier-receipts/", procurement.receipt_payload(f, order, 4)
+        ).status_code
+        == 409
+    )
+    assert Decimal(lookup(**detail)[0]["remaining"]) == 3
+    assert (
+        command(
+            owner, base, "supplier-receipts/", procurement.receipt_payload(f, order, 3)
+        ).status_code
+        == 201
+    )
+    assert lookup("orders") == lookup(**detail) == []
+    procurement.assert_integrity(f)
+
+
+def test_customer_search_pages_are_literal_and_tenant_scoped():
+    owner, actor, _ = create_actor()
+    org = create_business(owner)
+    base = endpoint(org)
+    with database_connection("perodeai_admin") as db:
+        db.execute(
+            """INSERT INTO commerce_crm.customers(organization_id,display_name,created_by)
+            SELECT %s,'Buyer ' || n,%s FROM generate_series(1,103) n""",
+            [org, actor],
+        )
+    ref = "Duka_100%"
+    customer = command(
+        owner,
+        sales.sales_url(org),
+        "customers/create/",
+        {"display_name": "Zawadi", "external_reference": ref},
+    ).json()["customer_id"]
+
+    def search(term="", offset=0):
+        return write(
+            owner,
+            base + "lookup/",
+            {"resource": "customers", "search": term, "offset": offset},
+        ).json()
+
+    assert search()["has_more"]
+    assert len(search(offset=100)["items"]) == 4
+    assert search("dUkA_100%") == search("zawa") == search("%")
+    assert [r["id"] for r in search("zawa")["items"]] == [customer]
+    assert (
+        write(
+            owner,
+            endpoint(create_business(owner)) + "lookup/",
+            {"resource": "customers", "search": ref},
+        ).json()["items"]
+        == []
+    )
+
+
+def test_split_payment_is_one_atomic_confirmed_sale():
+    f = sales.prepare()
+    owner, base = f["owner"], endpoint(f["org"])
+    finance = f"/api/v1/organizations/{f['org']}/accounting/"
+    assert command(owner, finance, "enable/", {}).status_code == 201
+    key = str(uuid4())
+    cash = {"method": "cash", "amount": "5000.01"}
+    mobile = {
+        "method": "mobile_money",
+        "amount": "19999.99",
+        "external_reference": uuid4().hex,
+    }
+    data = {
+        "warehouse_id": f["warehouse"],
+        "confirmed": True,
+        "lines": [{"lot_id": f["lot"], "unit_price": "25000", "quantity": "1"}],
+        "payments": [cash, mobile],
+    }
+
+    def pay(client, changes=None, k=key):
+        return command(client, base, "checkout/", data | (changes or {}), k)
+
+    for changes in (
+        {"confirmed": False},
+        {"method": "card"},
+        {"payments": []},
+        {"payments": [cash] * 21},
+        {"payments": [mobile, mobile]},
+        {"payments": [cash, mobile | {"external_reference": None}]},
+    ):
+        assert pay(owner, changes).status_code == 400
+    for amount in ("5000", "5000.02"):
+        assert (
+            pay(owner, {"payments": [cash | {"amount": amount}, mobile]}).status_code
+            == 409
+        )
+    assert sorted(compete(owner, [pay, pay])) == [200, 201]
+    result = command(owner, base, "resolve/", {}, key).json()
+    assert result["sale_id"] == pay(owner).json()["sale_id"]
+    assert result["payment_count"] == 2
+    assert pay(owner, {"payments": [mobile, cash]}).status_code == 409
+    # A different key hits the existing reference after the first payment.
+    journals = owner.get(finance + "journals/").json()
+    assert isinstance(journals, list) and len(journals) >= 3
+    assert pay(owner, k=str(uuid4())).status_code == 409
+    assert owner.get(finance + "journals/").json() == journals
+    payments = sales.read(f, "payments", result["sale_id"])
+    assert sorted(Decimal(p["amount"]) for p in payments) == [
+        Decimal("5000.01"),
+        Decimal("19999.99"),
+    ]
+    assert len(sales.read(f, "transactions")) == 1
+    sales.assert_sales_reconciled(f, result["sale_id"])
+    stock = owner.get(base + "options/", {"warehouse_id": f["warehouse"]}).json()[
+        "items"
+    ]
+    assert Decimal(stock[0]["available"]) == 9

@@ -6,6 +6,7 @@ import subprocess
 import threading
 import time
 from contextlib import contextmanager
+from decimal import Decimal
 from urllib.request import ProxyHandler, Request, build_opener
 from wsgiref.simple_server import WSGIRequestHandler, make_server
 
@@ -14,6 +15,7 @@ from django.core.wsgi import get_wsgi_application
 from django.test import override_settings
 
 from tests.integration import test_business_management as auth
+from tests.integration import test_procurement as procurement
 from tests.integration import test_sales as sales
 from tests.integration.test_inventory import command
 
@@ -111,7 +113,17 @@ def test_owner_workspace_switches_without_retaining_previous_business():
         sales.complete(fixture, sales.confirmed_sale(fixture, 2), tender).status_code
         == 201
     )
+    procurement.configure_supplier(fixture)
+    order = procurement.placed_order(fixture, 5)
     other = auth.create_business(owner)
+    url = sales.sales_url(other)
+    customer = command(
+        owner,
+        url,
+        "customers/create/",
+        {"display_name": "Zawadi", "external_reference": "SHOP-95"},
+    ).json()["customer_id"]
+    command(owner, url, "customers/create/", {"display_name": "Another buyer"})
 
     with (
         make_server(
@@ -208,6 +220,42 @@ def test_owner_workspace_switches_without_retaining_previous_business():
             )
             js("document.querySelector('[data-view=stock]').click()")
             assert js("return document.documentElement.scrollWidth===375")
+            open_form("supplier-receipts")
+            fields(purchase_order_id=order)
+            wait_for("document.querySelector('#order-lines input')")
+            fields(delivery_reference="GRN-BROWSER")
+            js("""
+                document.querySelector('#order-lines input').value='2';
+                document.getElementById('add-expense').click();
+                const [cost,description]=document.querySelectorAll('#expenses input');
+                cost.value='200';
+                description.value='Delivery';
+                const realFetch=window.fetch;
+                window.fetch=async (...args) => {
+                    const response=await realFetch(...args);
+                    if(args[0].endsWith('/retail/supplier-receipts/') && response.status===201)
+                        throw new TypeError('Simulated network loss');
+                    return response;
+                };
+                document.getElementById('task-form').requestSubmit();
+            """)
+            wait_for("!document.getElementById('recovery').hidden")
+            js("document.getElementById('check-result').click()")
+            wait_for(
+                "document.getElementById('outcome').textContent.includes('Delivery received')"
+            )
+            open_form("supplier-receipts")
+            fields(purchase_order_id=order)
+            wait_for("document.querySelector('#order-lines [data-remaining]')")
+            assert (
+                Decimal(
+                    js(
+                        "return document.querySelector('#order-lines [data-remaining]').dataset.remaining"
+                    )
+                )
+                == 3
+            )
+            js("document.getElementById('dismiss').click()")
             select_org(other)
             wait_for(
                 "document.getElementById('grid').textContent.includes('No active products')"
@@ -228,8 +276,43 @@ def test_owner_workspace_switches_without_retaining_previous_business():
             assert js(
                 "return document.getElementById('total').textContent.includes('2,468.25')"
             )
+            js("""
+                document.getElementById('customers-search').value='shop-95';
+                document.getElementById('customers-find').click();
+            """)
+            wait_for(
+                "document.querySelector('[name=customer_id]').options.length===2 && document.getElementById('customers-status').textContent.includes('1 found')"
+            )
+            fields(customer_id=customer)
             fields(method="mobile_money")
             fields(external_reference="TEST-PAYMENT")
+            js("""
+                document.getElementById('split').click();
+                const [mobile,cash]=document.querySelectorAll('#payments [name=amount]');
+                mobile.value='2000';
+                cash.value='468.24';
+                cash.dispatchEvent(new Event('input'));
+                const f=document.getElementById('task-form');
+                f.elements.confirmed.checked=true;
+                f.requestSubmit();
+            """)
+            wait_for(
+                "document.getElementById('task-error').textContent.includes('match the sale total')"
+            )
+            assert js(
+                "return document.getElementById('balance').textContent.includes('0.01')"
+            )
+            js("""
+                const cash=document.querySelectorAll('#payments [name=amount]')[1];
+                cash.value='468.25';
+                cash.dispatchEvent(new Event('input'));
+            """)
+            assert not js(
+                "return document.getElementById('task-form').elements.confirmed.checked"
+            )
+            assert js(
+                "const d=document.getElementById('retail');return d.scrollWidth<=d.clientWidth"
+            )
             # Lose the successful HTTP response after the real transaction commits.
             js("""
                 const realFetch=window.fetch;
@@ -260,9 +343,19 @@ def test_owner_workspace_switches_without_retaining_previous_business():
             assert js(
                 "return document.getElementById('grid').textContent.includes('2 EA')"
             )
-            url = f"/api/v1/organizations/{other}/sales/"
-            assert len(owner.get(url + "transactions/").json()) == 1
-            assert len(owner.get(url + "payments/").json()) == 1
+            assert js(
+                "return document.getElementById('outcome').textContent.includes('2 payments')"
+            )
+            (sale,) = sales.read({"owner": owner, "sales": url}, "transactions")
+            assert sale["customer_id"] == customer
+            payments = sales.read(
+                {"owner": owner, "sales": url}, "payments", sale["id"]
+            )
+            assert len(payments) == 2
+            assert {p["method"]: Decimal(p["amount"]) for p in payments} == {
+                "cash": Decimal("468.25"),
+                "mobile_money": Decimal("2000"),
+            }
             js("document.getElementById('logout').click()")
             wait_for("!document.getElementById('welcome').hidden")
         finally:

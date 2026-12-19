@@ -77,8 +77,10 @@ def create_test_supplier(f):
 
 
 def prepare():
-    f = setup_inventory()
+    return configure_supplier(setup_inventory())
 
+
+def configure_supplier(f):
     f["procurement"] = procurement_url(f["org"])
     f["sales"] = sales_url(f["org"])
 
