@@ -6,6 +6,7 @@ import subprocess
 import threading
 import time
 from contextlib import contextmanager
+from datetime import date, timedelta
 from decimal import Decimal
 from urllib.request import ProxyHandler, Request, build_opener
 from wsgiref.simple_server import WSGIRequestHandler, make_server
@@ -233,7 +234,7 @@ def test_owner_workspace_switches_without_retaining_previous_business():
                 const realFetch=window.fetch;
                 window.fetch=async (...args) => {
                     const response=await realFetch(...args);
-                    if(args[0].endsWith('/retail/supplier-receipts/') && response.status===201)
+                    if(args[0].includes('/retail/supplier-') && response.status===201)
                         throw new TypeError('Simulated network loss');
                     return response;
                 };
@@ -256,11 +257,97 @@ def test_owner_workspace_switches_without_retaining_previous_business():
                 == 3
             )
             js("document.getElementById('dismiss').click()")
+            receipt = procurement.read(fixture, "receipts", order)[0]["id"]
+
+            def open_bill(expected):
+                open_form("payables")
+                fields(bill_receipt=receipt)
+                wait_for(
+                    f"document.getElementById('bill-review').textContent.includes('{expected}')"
+                )
+                assert js(
+                    "const d=document.getElementById('retail');return d.scrollWidth<=d.clientWidth"
+                )
+
+            def recover_bill(kind):
+                js("""
+                    const form=document.getElementById('task-form');
+                    form.elements.bill_confirmed.checked=true;
+                    form.requestSubmit();
+                """)
+                wait_for("!document.getElementById('recovery').hidden")
+                assert not js(
+                    "return JSON.stringify(localStorage).includes('BROWSER-')"
+                )
+                js("document.getElementById('check-result').click()")
+                wait_for(
+                    f"document.getElementById('outcome').textContent.includes('{kind} recorded')"
+                )
+
+            open_bill("Expected invoice")
+            fields(
+                invoice_date=(date.today() - timedelta(days=1)).isoformat(),
+                bill_reference="BROWSER-INV",
+                bill_amount="24200",
+            )
+            assert js(
+                "return document.getElementById('bill-preview').textContent.includes('must match')"
+            )
+            fields(bill_amount="24000")
+            recover_bill("Invoice")
+            open_bill("BROWSER-INV")
+            fields(bill_method="mobile_money")
+            fields(bill_reference="BROWSER-PAY", bill_amount="24000")
+            recover_bill("Payment")
+            assert len(procurement.read(fixture, "payments", order)) == 1
+            line = procurement.read(fixture, "receipts/lines", order)[0]
+            assert (
+                procurement.command(
+                    fixture,
+                    "returns/create/",
+                    {
+                        "purchase_order_id": order,
+                        "receipt_line_id": line["id"],
+                        "quantity": "1",
+                        "reason": "Damaged",
+                    },
+                ).status_code
+                == 201
+            )
+            open_bill("Settled")
+            fields(bill_reference="BROWSER-CN", bill_amount="12000")
+            assert js(
+                "return document.getElementById('bill-preview').textContent.includes('To recover')"
+            )
+            recover_bill("Credit")
+            open_bill("Supplier owes us")
+            js("""
+                const statement=document.getElementById('statement-amount');
+                statement.value='-12000';
+                statement.dispatchEvent(new Event('input'));
+            """)
+            assert js(
+                "return document.getElementById('bill-review').textContent.includes('Statement matches')"
+            )
+            js("""
+                const statement=document.getElementById('statement-amount');
+                statement.value='-11999.99';
+                statement.dispatchEvent(new Event('input'));
+            """)
+            assert js(
+                "return document.getElementById('bill-review').textContent.includes('0.01 higher')"
+            )
+            assert js(
+                "return document.getElementById('save').hidden && document.getElementById('bill-review').textContent.includes('BROWSER-PAY')"
+            )
+            assert len(procurement.read(fixture, "credits", order)) == 1
+            js("document.getElementById('dismiss').click()")
             select_org(other)
             wait_for(
                 "document.getElementById('grid').textContent.includes('No active products')"
             )
             assert not js("return document.body.textContent.includes('Fragrance')")
+            assert not js("return document.body.textContent.includes('BROWSER-INV')")
             open_form("warehouses")
             fields(code="FIRST", warehouse_name="Store")
             save("Warehouse added")

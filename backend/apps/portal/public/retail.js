@@ -23,9 +23,10 @@ function retailWorkspace() {
     warehouses: ["Add warehouse", "Choose where your team will keep this stock.", "Create warehouse"],
     receipts: ["Receive stock", "Record stock received directly. For a purchase order, choose Receive order instead.", "Record receipt"],
     "supplier-receipts": ["Receive order", "Enter delivered quantities only. Leave undelivered lines blank. Use a separate receipt for each lot on the same line.", "Receive delivery"],
+    payables: ["Supplier bills", "Match a delivery to its invoice, then record verified payments or return credits. No funds are transferred.", "Record invoice"],
     checkout: ["New sale", "Record verified funds. This does not initiate a transfer.", "Complete sale"]
   };
-  const section = {products: "product", warehouses: "warehouse", receipts: "receipt", "supplier-receipts":"order", checkout: "checkout"};
+  const section = {payables:"payables", products: "product", warehouses: "warehouse", receipts: "receipt", "supplier-receipts":"order", checkout: "checkout"};
   let generation = 0, searchNumber = 0, task, options, items = [], busy = false;
   let path, storageKey;
   function savedKey() {
@@ -101,7 +102,9 @@ function retailWorkspace() {
   const clone = id => byId(id).content.firstElementChild.cloneNode(true);
   let directoryNumber = 0, detailNumber = 0;
 
+  const bills = payablePanel(field, save, error, data => api(path + "payables/", data), message);
   function clearDetails() {
+    bills.clear();
     directoryNumber++;
     detailNumber++;
     for (const node of [payments, expenses, customer, order, orderLines, byId("orders-status"),
@@ -326,6 +329,7 @@ function retailWorkspace() {
       if (ticket !== generation) return;
       byId("task-note").textContent = note + (action === "warehouses" ? "" : " Currency " + options.currency + ".");
       if (action === "warehouses") fill(field("branch_id"), options.branches);
+      if (action === "payables") await bills.open(options.scale);
       if (action === "supplier-receipts") await findOrders();
       if (stock) {
         if (!options.warehouses.length) {
@@ -458,6 +462,7 @@ function retailWorkspace() {
 
   function success(result) {
     if (!result.committed) return "Nothing was saved. You can safely enter the request again.";
+    if (result.invoice_id) return bills.outcome(result);
     switch (result.action) {
       case "product": return "Product " + result.sku + " is active.";
       case "warehouse": return "Warehouse added.";
@@ -494,7 +499,8 @@ function retailWorkspace() {
     feedback.textContent = "";
     let key;
     try {
-      const data = resolve ? {} : payload();
+      const route = resolve ? "resolve" : task === "payables" ? bills.route() : task;
+      const data = resolve ? {} : task === "payables" ? bills.payload() : payload();
       key = savedKey();
       if (!resolve && key) return showRecovery();
       if (resolve && !key) {
@@ -507,7 +513,7 @@ function retailWorkspace() {
         try { localStorage.setItem(slot,key); } catch { throw new Error("blocked"); }
       }
       feedback.textContent = "Checking with the server…";
-      const result = await api(path + (resolve ? "resolve" : task) + "/",data,key);
+      const result = await api(path + route + "/",data,key);
       if (ticket !== generation) return;
       const text = success(result);
       modal.close();
@@ -523,7 +529,7 @@ function retailWorkspace() {
       if (key && !resolve && !["400","403","409","429"].includes(e.message)) showRecovery();
       else {
         if (!resolve && key && savedKey() === key) localStorage.removeItem(slot);
-        feedback.textContent = message(e.message);
+        feedback.textContent = task === "payables" ? bills.failure(e.message) : message(e.message);
       }
     }
   }

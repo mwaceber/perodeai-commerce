@@ -1,6 +1,6 @@
 # Owner workspace
 
-The same-origin entry point is `/`. Django serves three fixed assets from
+The same-origin entry point is `/`. Django serves the workspace assets from
 `backend/apps/portal/public/`. This avoids a second service, third-party scripts
 and a separate JavaScript build. Production still requires HTTPS at the proxy.
 The shell contains no business data. It uses the existing session, obtains a
@@ -59,6 +59,18 @@ In an owner or admin session, choose the correct business before opening a form.
 6. Verify the funds independently. For a single payment choose the method. To divide the total, choose **Split payment** and enter each amount. Add up to 20 payments, with a distinct reference per electronic payment of the same method. Check the allocation and confirm receipt. Price changes, unavailable stock, duplicate references and mismatched totals stop the whole sale. The workspace records funds already received and never initiates a transfer.
 
 For API clients use POST `retail/lookup/` with `resource` set to `customers` or `orders`, optional `search` and zero-based `offset`. For outstanding lines send `resource` set to `lines` with `purchase_order_id`. POST `retail/supplier-receipts/` accepts the procurement goods receipt payload. POST `retail/checkout/` accepts a `payments` array of method, decimal amount and optional external reference. The legacy single payment fields are mutually exclusive with the array. Preserve payment order when retrying.
+
+### Review and reconcile supplier bills
+
+Open **Supplier bills** as owner or admin. Search by supplier, delivery reference, order ID or invoice. Filter by invoice status or overdue date. The three totals cover all matching deliveries, including later pages. Keep expected invoices, unpaid balances and supplier recoverables separate.
+
+1. Select a delivery and expand **Delivery breakdown**. Compare the delivered quantities, costs and charges to the paper or electronic invoice. Enter its reference, issue date and exact amount. Only expenses billed by this supplier count. The current procurement policy matches one invoice to one receipt. Investigate mismatches before recording anything.
+2. Reopen the invoice to check the due date, status, payments and credit references. Compare the amount on the supplier statement **for this invoice** with the recorded balance. Enter a negative number if the supplier owes you. This optional comparison stays in memory and makes no posting.
+3. Record only a verified outgoing cash, mobile money, bank or card payment. Electronic payments require the external reference. Include a cash voucher reference when available. Partial payments are allowed. The form never sends money.
+4. Record a verified credit note against its existing purchase return. The available amount is limited by the return and invoice. Physical returns currently use the procurement API. A credit after payment may create a recoverable. Track repayment separately and consult the accountant before any adjustment.
+5. Confirm the document and record it once. The result shows the balance **at posting**. Find the delivery again for the latest position. If another operator changed it, review the entries again before resubmitting.
+
+POST `retail/payables/` with optional `search`, `bucket` and `offset` for 25 results per page, or `receipt_id` alone for detail. The writes at `retail/supplier-invoices/`, `retail/supplier-payments/` and `retail/supplier-credits/` use the procurement document fields with `confirmed` set to true. Payments and credits require `expected_paid` and `expected_credited` from the selected review. Keep these values unchanged when replaying. Validate the panel using `node --check backend/apps/portal/public/payables.js`.
 
 ### If a connection drops
 

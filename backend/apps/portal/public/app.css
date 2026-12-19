@@ -118,3 +118,11 @@ fieldset { margin: 0; border: 0; padding: 0 }
 .entry input[readonly] { background: transparent; border-color: var(--line) }
 #retail small { overflow-wrap: anywhere }
 #balance { color: var(--pine) }
+#bill-actions, #bill-summary, #bill-review { display: grid; min-width: 0; gap: .7rem; overflow-wrap: anywhere }
+#bill-summary, #bill-review:not(:empty) { border-top: 1px solid var(--line); padding-top: .75rem }
+#bill-review:empty, #bill-preview:empty { display: none }
+.bill-line { display: flex; justify-content: space-between; gap: .8rem; align-items: baseline }
+.bill-line strong { text-align: end; color: var(--pine) }
+#bill-review details { background: var(--paper); padding: .7rem; border-radius: .65rem }
+#bill-review summary { cursor: pointer; color: var(--pine); font-weight: 650 }
+#bill-review small { display: block; padding-top: .5rem }

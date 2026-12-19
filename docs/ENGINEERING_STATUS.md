@@ -1,5 +1,7 @@
 # Engineering status · 19 December 2026
 
+See [the latest supplier milestone](#supplier-invoices-and-payable-reconciliation) and [remaining release milestones](#remaining-release-milestones) for the current position. Earlier entries record the evidence and limits at each checkpoint.
+
 ## Recovery and release gates
 
 Started clean on approved main at `1f09802`, tracking origin/main. Django 5.2 and DRF on Python 3.13, schema-based modular monolith, PostgreSQL stored procedures and versioned REST. Compose provides PostgreSQL 16 on loopback port 5433 and a named volume. Docker socket access was denied even outside the sandbox. The configured runtime connected with a read-only migration listing. All 33 original migrations through procurement.0003 were applied. No migrations, fixtures or commercial writes were run against recovered data. Local recovery directories exist under the owner's home and legacy project path. Contents and the recovered backup's restorability have not been verified.
@@ -77,7 +79,7 @@ The local dashboard builds on the baseline insights commit `d3ce64b`. Django ser
 
 Final fresh run on PostgreSQL 18.7 using Python 3.13 and DRF 3.18.3 passed **230 tests in 37.92 s** with the browser included. All nine SQL suites and scripts/database/restore_checks.sql passed. Commercial and journal discrepancies were both zero. A fresh streamed restore passed for 77 tables and 25 journals in 1.8 s. Both synthetic clusters stopped. The prior drill contained more journals because it used a longer-lived synthetic fixture.
 
-### Next milestone
+### Earlier retail plan
 
 Build a retry-safe catalogue-to-checkout workflow for the retail workspace, including product setup, stock receipt, customer selection and confirmed tender capture. First add catalogue command replay protection and verify conflicting retries across tenants. Continue with storefront and invoice workflows, governed shopping conversations and real-data evaluation for every baseline. Keep the external payment, regulatory, live database and deployment gates separate. No compliance or predictive reliability claim is warranted.
 
@@ -119,4 +121,37 @@ From `backend/` on a disposable socket-only PostgreSQL 18.7 fixture with CI flag
 - `ruff check .`, `ruff format --check .`, `node --check apps/portal/public/app.js` and `node --check apps/portal/public/retail.js`.
 - Nine SQL security suites and `scripts/database/restore_checks.sql`. Both `operations.all_integrity_findings` and `commerce_finance.reconciliation` returned zero rows. The synthetic `scripts/database/restore_drill.py` verified 78 tables, 33 journals, role grants and reconciliation in 1.8 s. Both clusters stopped.
 
-Local verification is complete. Require the repository index scan (`python3 scripts/ci/scan_secrets.py`) before publication and check hosted PostgreSQL 16 CI on the pushed SHA. Staging and production remain unverified. Next, link these receipts to supplier invoice review and payable reconciliation in the workspace. Keep provider settlement and supervised recovery of real backups as separate release gates.
+Local verification is complete. Require the repository index scan (`python3 scripts/ci/scan_secrets.py`) before publication and check hosted PostgreSQL 16 CI on the pushed SHA. Staging and production remain unverified. Keep provider settlement and supervised recovery of real backups as separate release gates.
+
+## Supplier invoices and payable reconciliation
+
+19 December 2026. The previous retail release `db7500b` passed [hosted PostgreSQL 16 CI](https://github.com/mwaceber/perodeai-commerce/actions/runs/50438894098).
+
+- **Review** uses a tenant-scoped owner/admin query with 25 deliveries per page, business-local overdue dates and totals across all matches. The panel checks individual costs, charged expenses, payments and credits against the reported balances. Independent freight stays out of the supplier invoice. A signed, optional per-invoice statement comparison stays in memory.
+- **Posting** reuses procurement and opt-in accounting. One invoice matches one receipt. Partial payments require verified funds and credits require an existing purchase return. A payment or credit against a changed position fails even when its amount still fits. See [workspace operations](../frontend/README.md#review-and-reconcile-supplier-bills).
+- **Recovery** uses one actor, organization and UUID across retail operations. The resolver returns the original result or seals an unused key. A replay returns the balance at posting. Check current entries before any new transaction, especially cash without a voucher reference. This feature does not import statements, initiate transfers, confirm settlement externally or collect a supplier refund.
+- **Database** migration `portal.0003_payables` adds restricted review and command functions. It validates a wider action constraint before retiring the old one and leaves existing rows and fingerprints intact. Review the table lock and test a validated backup before deployment. For rollback pause posting, return to a compatible application build and leave financial history and the widened schema in place. Resolve pending payable keys with a compatible client. No recovered data was used.
+
+### Verification on isolated fixtures
+
+From `backend/`, `python -m pytest -q tests/integration/test_retail.py tests/integration/test_workspace_browser.py` passed 9 focused tests. After adding local-date reporting, entry cross-checks and the statement comparison, a fresh socket-only PostgreSQL 18.7 cluster passed **238 tests in 47.35 s** with `python -m pytest -q --tb=short`. The mobile Chromium test at 375 px dropped each successful invoice, mobile payment and credit response, resolved all three, and checked a TZS 12,000 recoverable and a TZS 0.01 statement difference. Integration tests cover authorization, tenant boundaries, mismatched costs, concurrent retries, stale balances, reference conflicts, limits and late delivery.
+
+`ruff check .`, `ruff format --check .`, Node syntax checks for app.js, retail.js and payables.js, Django system checks and migration drift passed. Validated OpenAPI generation with warnings fatal matched `backend/openapi.yaml` byte for byte. All nine SQL security suites and `scripts/database/restore_checks.sql` passed. Commercial integrity and finance reconciliation each returned zero findings. The synthetic restore drill verified 78 tables, 41 journals and role grants in 1.9 s. Both test clusters stopped. The publishing checks are `git diff --cached --check`, the full index scan via `python3 scripts/ci/scan_secrets.py`, a fast-forward push to main and hosted CI verification on the pushed SHA.
+
+## Remaining release milestones
+
+The Days 001–011 audit, opt-in ledger and representative commercial workflows have tested foundations. Stage A recovery still needs independent proof using an approved backup. Stages D–G have partial implementations. Staging and production remain unverified. The following sequence groups the remaining blueprint work by dependency, with acceptance evidence for each milestone.
+
+| Stage | Remaining milestone | Evidence required |
+| --- | --- | --- |
+| D, G | **Next – complete the purchase lifecycle** | Set up suppliers, create and approve orders, receive, return, credit and settle from the workspace. Reconcile supplier statements, amounts recoverable and accounts payable with the ledger. |
+| D, G | Complete customer and staff workflows | Manage roles, branches, catalogue changes, stock movements, customer records, invoices, returns, refunds, receivables and period reports. Show role restrictions, audit history and reconciled balances after retries. |
+| D | Storefront, order and campaign services | Tenant storefronts, carts, fulfillment, campaign management, consented events, attribution and administration work through versioned APIs. Test cancellation, delayed delivery and duplicate submissions. |
+| D, F | Tanzanian payments and governance | Validate provider callbacks and settlement, reversals, cash and bank matching, TZS rounding and invoice rules. Verify applicable fiscal, privacy and data-retention obligations before claiming compliance. Review opening balances and accounting cutover with the owner and accountant. |
+| E | Qualify all nine intelligence products | Complete each row in [the product matrix](#nine-mandatory-intelligence-products--local-baselines). Validate data quality, consent and tenant-specific features. Compare versioned baselines on appropriate real holdouts, backtest time series, report uncertainty, monitor drift and cost, define retraining and retain transparent low-data fallbacks. Require approval for business actions. |
+| F | Harden deployment and recovery | Verify isolation, encryption, secrets, retention, redaction, private networking, TLS, capacity, CI/CD, metrics and alerts. Demonstrate automated backups, an approved independent restore, rollback and incident response within agreed recovery targets on affordable infrastructure. |
+| G | Finish the bilingual experience | Test all staff and shopper paths in English and Swahili on mobile and desktop with keyboard, reduced motion, accessible contrast, low bandwidth and interrupted connectivity. Explain recommendations and controls in the interface. |
+| H | Integrated acceptance | Exercise the full 15-step blueprint journey from registration through authorized purchasing, sale, payment, journals, customer history, intelligence and recommendations to audit. Include cross-tenant denials, concurrency, failure recovery, security and load tests. |
+| I | Staging, pilot and production decision | Migrate a protected representative copy, run deployment smoke tests, reconcile results and validate support procedures. Record pilot feedback, remaining risks, approvals and release evidence before production rollout. |
+
+The intended outcome is a mobile-first operating system for Tanzanian SMEs that connects commerce, customer relationships and reconciled books to understandable decisions about demand, retention, marketing, stock and pricing. A bilingual shopping assistant should help customers buy from the correct business using authorized, current information. Keep regional expansion configurable and measure usefulness and affordability in pilots.

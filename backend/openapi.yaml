@@ -6409,6 +6409,35 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/organizations/{organization_id}/retail/payables/:
+    post:
+      operationId: retail_payables
+      description: Search receipt and invoice positions or supply a receipt ID for
+        its supporting entries.
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Retail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PayableQuery'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/organizations/{organization_id}/retail/products/:
     post:
       operationId: retail_product
@@ -6574,6 +6603,210 @@ paths:
             schema:
               type: object
               additionalProperties: false
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/supplier-credits/:
+    post:
+      operationId: retail_supplier_credit
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Retail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewedCredit'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/supplier-invoices/:
+    post:
+      operationId: retail_invoice
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Retail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewedInvoice'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetailResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/supplier-payments/:
+    post:
+      operationId: retail_supplier_payment
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Retail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewedPayment'
+        required: true
       security:
       - cookieAuth: []
       responses:
@@ -8272,6 +8505,22 @@ components:
       description: |-
         * `active` - active
         * `inactive` - inactive
+    BucketEnum:
+      enum:
+      - all
+      - unbilled
+      - open
+      - overdue
+      - settled
+      - supplier_credit_due
+      type: string
+      description: |-
+        * `all` - all
+        * `unbilled` - unbilled
+        * `open` - open
+        * `overdue` - overdue
+        * `settled` - settled
+        * `supplier_credit_due` - supplier_credit_due
     BusinessTypeEnum:
       enum:
       - retail
@@ -9375,6 +9624,25 @@ components:
           maxLength: 254
       required:
       - email
+    PayableQuery:
+      type: object
+      properties:
+        receipt_id:
+          type: string
+          format: uuid
+        bucket:
+          allOf:
+          - $ref: '#/components/schemas/BucketEnum'
+          default: all
+        search:
+          type: string
+          default: ''
+          maxLength: 128
+        offset:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          default: 0
     PaymentInput:
       type: object
       properties:
@@ -10161,6 +10429,19 @@ components:
         purchase_order_id:
           type: string
           format: uuid
+        invoice_id:
+          type: string
+          format: uuid
+        payment_id:
+          type: string
+          format: uuid
+        credit_id:
+          type: string
+          format: uuid
+        outstanding:
+          type: string
+        recoverable:
+          type: string
         receipt_number:
           type: string
         total:
@@ -10221,6 +10502,109 @@ components:
       - reason
       - restock
       - sale_line_id
+    ReviewedCredit:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        expected_paid:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+        expected_credited:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+        purchase_order_id:
+          type: string
+          format: uuid
+        invoice_id:
+          type: string
+          format: uuid
+        purchase_return_id:
+          type: string
+          format: uuid
+        credit_reference:
+          type: string
+          maxLength: 128
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+      required:
+      - amount
+      - confirmed
+      - credit_reference
+      - expected_credited
+      - expected_paid
+      - invoice_id
+      - purchase_order_id
+      - purchase_return_id
+    ReviewedInvoice:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        purchase_order_id:
+          type: string
+          format: uuid
+        receipt_id:
+          type: string
+          format: uuid
+        invoice_reference:
+          type: string
+          maxLength: 128
+        invoice_date:
+          type: string
+          format: date
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+      required:
+      - amount
+      - confirmed
+      - invoice_date
+      - invoice_reference
+      - purchase_order_id
+      - receipt_id
+    ReviewedPayment:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        expected_paid:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+        expected_credited:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+        purchase_order_id:
+          type: string
+          format: uuid
+        invoice_id:
+          type: string
+          format: uuid
+        method:
+          $ref: '#/components/schemas/MethodEnum'
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+        external_reference:
+          type: string
+          nullable: true
+          maxLength: 128
+      required:
+      - amount
+      - confirmed
+      - expected_credited
+      - expected_paid
+      - invoice_id
+      - method
+      - purchase_order_id
     RoleCodeEnum:
       enum:
       - admin

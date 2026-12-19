@@ -1,4 +1,5 @@
 import os
+from datetime import date, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
@@ -344,3 +345,210 @@ def test_split_payment_is_one_atomic_confirmed_sale():
         "items"
     ]
     assert Decimal(stock[0]["available"]) == 9
+
+
+def test_payable_invoice_and_partial_payment_recover_once():
+    f = procurement.prepare()
+    owner, base = f["owner"], endpoint(f["org"])
+    finance = f"/api/v1/organizations/{f['org']}/accounting/"
+    assert command(owner, finance, "enable/", {}).status_code == 201
+    order = procurement.placed_order(f, 2)
+    receipt = procurement.receive(
+        f,
+        order,
+        2,
+        reference="Delivery 87",
+        expenses=[
+            {
+                "expense_type": "freight",
+                "description": "Carrier",
+                "amount": "500",
+                "charged_by_supplier": False,
+            },
+            {
+                "expense_type": "handling",
+                "description": "Packing",
+                "amount": "250.50",
+                "charged_by_supplier": True,
+            },
+        ],
+    ).json()["receipt_id"]
+
+    def review(**filters):
+        response = write(owner, base + "payables/", filters)
+        assert response.status_code == 200, response.json()
+        return response.json()
+
+    assert review(search="Delivery 87", bucket="unbilled")["count"] == 1
+    detail = review(receipt_id=receipt)
+    assert Decimal(detail["unbilled"]) == Decimal("24250.50")
+    assert Decimal(detail["items"][0]["independent_expenses"]) == 500
+    assert len(detail["expenses"]) == 2 and len(detail["lines"]) == 1
+    other = endpoint(create_business(owner))
+    assert write(owner, other + "payables/", {}).json()["items"] == []
+    assert write(owner, other + "payables/", {"receipt_id": receipt}).status_code == 403
+    staff, _, email = create_actor()
+    _, token = invite_existing(owner, f["org"], email, role="staff")
+    assert accept_invitation(staff, token).status_code == 201
+    assert write(staff, base + "payables/", {}).status_code == 403
+    invoice = {
+        "purchase_order_id": order,
+        "receipt_id": receipt,
+        "invoice_reference": "Bill 87",
+        "invoice_date": (date.today() - timedelta(days=35)).isoformat(),
+        "amount": "24250.50",
+        "confirmed": True,
+    }
+    key = str(uuid4())
+
+    def post(client):
+        return command(client, base, "supplier-invoices/", invoice, key)
+
+    assert post(staff).status_code == 403
+    assert command(owner, other, "supplier-invoices/", invoice).status_code == 403
+    assert (
+        command(
+            owner, base, "supplier-invoices/", invoice | {"confirmed": False}
+        ).status_code
+        == 400
+    )
+    assert (
+        command(
+            owner, base, "supplier-invoices/", invoice | {"amount": "24750.50"}
+        ).status_code
+        == 409
+    )
+    assert sorted(compete(owner, [post, post])) == [200, 201]
+    result = command(owner, base, "resolve/", {}, key).json()
+    assert result["invoice_id"] == post(owner).json()["invoice_id"]
+    assert command(owner, base, "supplier-invoices/", invoice).status_code == 409
+    assert command(owner, base, "products/", PRODUCT, key).status_code == 409
+    assert review(bucket="unbilled")["count"] == 0
+    assert review(bucket="overdue", search="bill 87")["count"] == 1
+    payment = {
+        "purchase_order_id": order,
+        "invoice_id": result["invoice_id"],
+        "method": "mobile_money",
+        "amount": "4250.50",
+        "external_reference": "M-87",
+        "confirmed": True,
+        "expected_paid": "0",
+        "expected_credited": "0",
+    }
+    k = str(uuid4())
+
+    def pay(client):
+        return command(client, base, "supplier-payments/", payment, k)
+
+    assert (
+        command(
+            owner, base, "supplier-payments/", payment | {"external_reference": None}
+        ).status_code
+        == 400
+    )
+    assert (
+        command(
+            owner, base, "supplier-payments/", payment | {"amount": "24250.51"}
+        ).status_code
+        == 409
+    )
+    assert sorted(compete(owner, [pay, pay])) == [200, 201]
+    assert (
+        command(owner, base, "resolve/", {}, k).json()["payment_id"]
+        == pay(owner).json()["payment_id"]
+    )
+    next_payment = payment | {
+        "method": "cash",
+        "amount": "100",
+        "external_reference": None,
+    }
+    # The amount still fits, but the balance reviewed before the first payment is stale.
+    assert command(owner, base, "supplier-payments/", next_payment).status_code == 409
+    assert (
+        command(owner, base, "supplier-payments/", next_payment, k).status_code == 409
+    )
+    assert (
+        command(
+            owner, base, "supplier-payments/", payment | {"expected_paid": "4250.50"}
+        ).status_code
+        == 409
+    )
+    partial = review(receipt_id=receipt)
+    assert len(partial["entries"]) == 1
+    assert Decimal(partial["outstanding"]) == 20000
+    assert partial["items"][0]["status"] == "partially_paid"
+    final = next_payment | {"expected_paid": "4250.50", "amount": "20000"}
+    seal = str(uuid4())
+    assert not command(owner, base, "resolve/", {}, seal).json()["committed"]
+    assert command(owner, base, "supplier-payments/", final, seal).status_code == 409
+    assert command(owner, base, "supplier-payments/", final).status_code == 201
+    assert review(bucket="settled")["count"] == 1
+    assert review(bucket="open")["items"] == []
+    assert Decimal(pay(owner).json()["outstanding"]) == 20000
+    assert len(review(receipt_id=receipt)["entries"]) == 2
+    procurement.assert_integrity(f)
+    with database_connection("perodeai_admin") as db:
+        assert db.execute(
+            "SELECT count(*) FROM commerce_finance.reconciliation WHERE organization_id=%s",
+            [f["org"]],
+        ).fetchone() == (0,)
+
+
+def test_recoverable_after_payment_requires_documented_return_credit():
+    f = procurement.prepare()
+    owner, base = f["owner"], endpoint(f["org"])
+    order = procurement.placed_order(f, 2)
+    receipt = procurement.receive(f, order, 2).json()["receipt_id"]
+    invoice = procurement.invoice(f, order, receipt, "24000").json()["invoice_id"]
+    ids = {"purchase_order_id": order, "invoice_id": invoice}
+    assert (
+        procurement.command(
+            f, "payments/record/", ids | {"method": "cash", "amount": "24000"}
+        ).status_code
+        == 201
+    )
+    line = procurement.read(f, "receipts/lines", order)[0]
+    returned = procurement.command(
+        f,
+        "returns/create/",
+        {
+            "purchase_order_id": order,
+            "receipt_line_id": line["id"],
+            "quantity": "1",
+            "reason": "Damaged",
+        },
+    ).json()["return_id"]
+
+    def detail():
+        return write(owner, base + "payables/", {"receipt_id": receipt}).json()
+
+    assert Decimal(detail()["returns"][0]["remaining"]) == 12000
+    credit = ids | {
+        "purchase_return_id": returned,
+        "expected_paid": "24000",
+        "expected_credited": "0",
+        "amount": "12000",
+        "confirmed": True,
+        "credit_reference": "CN-2",
+    }
+    key = str(uuid4())
+    assert (
+        command(
+            owner, base, "supplier-credits/", credit | {"amount": "12000.01"}, key
+        ).status_code
+        == 409
+    )
+    assert command(owner, base, "supplier-credits/", credit, key).status_code == 201
+    replay = command(owner, base, "supplier-credits/", credit, key)
+    assert replay.status_code == 200
+    assert (
+        command(owner, base, "resolve/", {}, key).json()["credit_id"]
+        == replay.json()["credit_id"]
+    )
+    result = detail()
+    assert Decimal(result["returns"][0]["remaining"]) == 0
+    assert Decimal(result["recoverable"]) == 12000
+    assert Decimal(result["outstanding"]) == 0
+    assert len(result["entries"]) == 2
+    assert result["items"][0]["status"] == "supplier_credit_due"
+    procurement.assert_integrity(f)

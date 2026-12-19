@@ -22,9 +22,15 @@ from apps.inventory.serializers import (
     UnitCostField,
     WarehouseCreateSerializer,
 )
-from apps.procurement.serializers import GoodsReceiptSerializer
+from apps.procurement.serializers import (
+    GoodsReceiptSerializer,
+    SupplierCreditSerializer,
+    SupplierInvoiceSerializer,
+    SupplierPaymentSerializer,
+)
 from apps.sales.serializers import (
     PAYMENT_METHODS,
+    AmountField,
     PaymentInputSerializer,
     PositiveAmountField,
 )
@@ -157,6 +163,86 @@ class RetailLookup(NoStoreAPIView):
         return Response({"items": rows[:25], "has_more": len(rows) > 25})
 
 
+class PayableQuerySerializer(s.Serializer):
+    receipt_id = s.UUIDField(required=False)
+    bucket = s.ChoiceField(
+        choices=[
+            "all",
+            "unbilled",
+            "open",
+            "overdue",
+            "settled",
+            "supplier_credit_due",
+        ],
+        default="all",
+    )
+    search = s.CharField(max_length=128, allow_blank=True, default="")
+    offset = s.IntegerField(min_value=0, max_value=2147483647, default=0)
+
+    def validate(self, data):
+        if "receipt_id" in data and (
+            data["offset"] or data["search"] or data["bucket"] != "all"
+        ):
+            raise ValidationError("Look up a single receipt without filters.")
+        return data
+
+
+class PayableReview(NoStoreAPIView):
+    """Search receipt and invoice positions or supply a receipt ID for its supporting entries."""
+
+    parser_classes = [AccountingJSONParser]
+
+    @extend_schema(
+        operation_id="retail_payables",
+        tags=["Retail"],
+        request=PayableQuerySerializer,
+        responses=OpenApiTypes.OBJECT,
+    )
+    def post(self, request, organization_id):
+        query = strict_validate(PayableQuerySerializer, request.data)
+        result = json_call(
+            "SELECT platform.payable_review(%s,%s,%s,%s,%s,%s,%s,%s)::text",
+            [
+                *actor_arguments(request),
+                organization_id,
+                request_uuid(request),
+                query["bucket"],
+                query["search"],
+                query["offset"],
+                query.get("receipt_id"),
+            ],
+        )
+        result["has_more"] = len(result["items"]) > 25
+        result["items"] = result["items"][:25]
+        return Response(result)
+
+
+class ConfirmedReview(s.Serializer):
+    confirmed = s.BooleanField()
+
+    def validate_confirmed(self, value):
+        if not value:
+            raise ValidationError("Confirm the supporting document first.")
+        return value
+
+
+class ReviewedInvoiceSerializer(ConfirmedReview, SupplierInvoiceSerializer):
+    pass
+
+
+class ReviewedBalance(ConfirmedReview):
+    expected_paid = AmountField()
+    expected_credited = AmountField()
+
+
+class ReviewedPaymentSerializer(ReviewedBalance, SupplierPaymentSerializer):
+    pass
+
+
+class ReviewedCreditSerializer(ReviewedBalance, SupplierCreditSerializer):
+    pass
+
+
 class RetailResultSerializer(s.Serializer):
     action = s.CharField()
     committed = s.BooleanField()
@@ -171,6 +257,11 @@ class RetailResultSerializer(s.Serializer):
     payment_count = s.IntegerField(required=False)
     receipt_id = s.UUIDField(required=False)
     purchase_order_id = s.UUIDField(required=False)
+    invoice_id = s.UUIDField(required=False)
+    payment_id = s.UUIDField(required=False)
+    credit_id = s.UUIDField(required=False)
+    outstanding = s.CharField(required=False)
+    recoverable = s.CharField(required=False)
     receipt_number = s.CharField(required=False)
     total = s.CharField(required=False)
 
@@ -180,6 +271,12 @@ class ResolveSerializer(s.Serializer):
 
 
 def endpoint(action, serializer, *, operation=None):
+    statement = (
+        "SELECT platform.payable_command(%s,%s,%s,%s,%s,%s,%s::jsonb)::text"
+        if action in {"invoice", "supplier_payment", "supplier_credit"}
+        else "SELECT platform.retail_command(%s,%s,%s,%s,%s,%s,%s::jsonb)::text"
+    )
+
     class RetailView(NoStoreAPIView):
         parser_classes = [AccountingJSONParser]
 
@@ -225,7 +322,7 @@ def endpoint(action, serializer, *, operation=None):
                 domain="retail",
                 action=action,
                 request_id=correlation,
-                statement="SELECT platform.retail_command(%s,%s,%s,%s,%s,%s,%s::jsonb)::text",
+                statement=statement,
                 parameters=[
                     *actor_arguments(request),
                     organization_id,
@@ -243,6 +340,10 @@ def endpoint(action, serializer, *, operation=None):
 
 
 urlpatterns = [
+    path("payables/", PayableReview.as_view()),
+    path("supplier-invoices/", endpoint("invoice", ReviewedInvoiceSerializer)),
+    path("supplier-payments/", endpoint("supplier_payment", ReviewedPaymentSerializer)),
+    path("supplier-credits/", endpoint("supplier_credit", ReviewedCreditSerializer)),
     path("options/", RetailOptions.as_view()),
     path("products/", endpoint("product", RetailProductSerializer)),
     path("warehouses/", endpoint("warehouse", WarehouseCreateSerializer)),

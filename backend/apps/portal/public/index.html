@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PerodeAI Commerce</title>
   <link rel="stylesheet" href="/workspace/app.css">
+  <script defer src="/workspace/payables.js"></script>
   <script defer src="/workspace/retail.js"></script>
   <script defer src="/workspace/app.js"></script>
 </head>
@@ -67,6 +68,7 @@
       <button data-task="products" class="quiet">＋ Add product</button>
       <button data-task="receipts" class="quiet">Receive stock</button>
       <button data-task="supplier-receipts" class="quiet">Receive order</button>
+      <button data-task="payables" class="quiet">Supplier bills</button>
       <button data-task="warehouses" class="quiet">Add warehouse</button>
       <button id="resolve" hidden>Check previous request</button>
       <span id="outcome" role="status"></span>
@@ -141,6 +143,32 @@
       <label>Delivery reference<input name="delivery_reference" required maxlength="128"></label>
       <div id="expenses"></div>
       <button type="button" class="quiet" id="add-expense">Add delivery expense</button>
+    </fieldset>
+    <fieldset id="payables-fields" hidden disabled>
+      <label>Show<select name="bill_status">
+        <option value="all">All deliveries</option><option value="unbilled">Awaiting invoice</option>
+        <option value="open">Payment due</option><option value="overdue">Overdue</option>
+        <option value="settled">Settled</option><option value="supplier_credit_due">Supplier owes us</option>
+      </select></label>
+      <div class="finder"><label>Supplier, order, delivery or invoice<input id="bill-search" maxlength="128" autocomplete="off"></label>
+        <button type="button" id="bill-find" class="quiet">Find</button></div>
+      <div id="bill-summary" role="status"></div>
+      <label>Delivery and invoice<select name="bill_receipt" required></select></label>
+      <button type="button" id="bill-more" class="quiet" hidden>More deliveries</button>
+      <div id="bill-review" aria-live="polite"></div>
+      <div id="bill-actions" hidden>
+        <label>Record<select name="bill_action"></select></label>
+        <label id="invoice-date">Invoice date<input name="invoice_date" type="date" required></label>
+        <label id="bill-method">Payment method<select name="bill_method">
+          <option value="cash">Cash</option><option value="mobile_money">Mobile money</option>
+          <option value="bank_transfer">Bank transfer</option><option value="card">Card</option>
+        </select></label>
+        <label id="bill-return">Purchase return<select name="bill_return" required></select></label>
+        <label><span id="bill-ref-label">Reference</span><input name="bill_reference" maxlength="128" autocomplete="off"></label>
+        <label>Document amount<input name="bill_amount" inputmode="decimal" maxlength="29" required autocomplete="off"></label>
+        <strong id="bill-preview" role="status"></strong>
+        <label class="check"><input name="bill_confirmed" type="checkbox" required><span id="bill-confirm-label"></span></label>
+      </div>
     </fieldset>
     <fieldset id="checkout-fields" hidden disabled>
       <div id="cart"></div>

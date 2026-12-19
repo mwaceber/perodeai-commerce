@@ -25,4 +25,5 @@ urlpatterns = [
     path("workspace/app.css", asset, {"filename": "app.css"}),
     path("workspace/app.js", asset, {"filename": "app.js"}),
     path("workspace/retail.js", asset, {"filename": "retail.js"}),
+    path("workspace/payables.js", asset, {"filename": "payables.js"}),
 ]
