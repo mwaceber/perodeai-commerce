@@ -39,7 +39,7 @@ def scan(temp):
             package.write_bytes(response.read())
     if hashlib.sha256(package.read_bytes()).hexdigest() != DIGEST:
         sys.exit("Gitleaks package failed checksum verification.")
-    subprocess.run(["dpkg-deb", "-x", package, temp], check=True)
+    subprocess.run(["dpkg-deb", "-x", package, temp / "scanner"], check=True)
     tree = temp / "index"
     tree.mkdir()
     subprocess.run(
@@ -48,7 +48,7 @@ def scan(temp):
     report = temp / "findings.json"
     result = subprocess.run(
         [
-            temp / "usr/bin/gitleaks",
+            temp / "scanner/usr/bin/gitleaks",
             "detect",
             "--no-git",
             "--no-banner",

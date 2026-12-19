@@ -72,6 +72,7 @@ if settings.DEBUG:
 
 
 urlpatterns = [
+    path("", include("apps.portal.urls")),
     path(
         "api/v1/",
         include(

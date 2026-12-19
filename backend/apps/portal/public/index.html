@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PerodeAI Commerce</title>
+  <link rel="stylesheet" href="/workspace/app.css">
+  <script defer src="/workspace/app.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="/" aria-label="PerodeAI Commerce home">
+    <svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true">
+      <rect width="40" height="40" rx="12" fill="#154f42"/>
+      <path fill="#cdff67" d="M9 31V10h13a8 8 0 0 1 0 16h-3v-6h3a2 2 0 0 0 0-4h-7v15z"/>
+    </svg>
+    PerodeAI <span>Commerce</span>
+  </a>
+  <div id="session" hidden>
+    <select aria-label="Business" id="business"></select>
+    <button id="logout" class="quiet">Sign out</button>
+  </div>
+</header>
+<main>
+  <p role="status" id="notice">Checking your session…</p>
+  <section id="welcome" hidden>
+    <div class="cover">
+      <svg viewBox="0 0 500 400" role="img" aria-label="An open market stall with ascending shelves" class="art">
+        <defs>
+          <pattern id="tile" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="2" fill="#80b6a5"/></pattern>
+        </defs>
+        <path d="M40 344V60h416v284z" fill="url(#tile)"/>
+        <circle cx="329" cy="144" r="122" fill="#cbff68"/>
+        <path d="M77 162l52-78h235l52 78v16H77z" fill="#fc926c"/>
+        <path d="M129 84h47l-31 78H77zm94 0h47l10 78h-67zm94 0h47l52 78h-68z" fill="#f9fffa"/>
+        <path d="M94 181v173h304V181" stroke="#d3ece2" stroke-width="11" fill="#154f42"/>
+        <path d="M77 161h68v15a34 34 0 0 1-68 0zm136 0h67v15a33.5 33.5 0 0 1-67 0zm135 0h68v15a34 34 0 0 1-68 0z" fill="#f9fffa"/>
+        <path d="M145 161h68v15a34 34 0 0 1-68 0zm135 0h68v15a34 34 0 0 1-68 0z" fill="#fc926c"/>
+        <path d="M130 350v-49h65v49zm86 0v-82h65v82zm86 0V230h65v120z" fill="#cbff68"/>
+        <path d="M60 354h375" stroke="#eaf7f0" stroke-width="9" stroke-linecap="round"/>
+      </svg>
+      <p lang="sw">Biashara yako, kwa uwazi.</p>
+    </div>
+    <form id="login" method="post">
+      <p class="label">Owner &amp; admin workspace</p>
+      <h1>Welcome back</h1>
+      <p>Sign in to see sales, stock and accounts.</p>
+      <label>Email address<input type="email" name="email" autocomplete="username" required maxlength="254"></label>
+      <label>Password<input type="password" name="password" autocomplete="current-password" required maxlength="128"></label>
+      <button>Sign in →</button>
+    </form>
+  </section>
+  <form id="onboard" hidden method="post">
+    <h1>Set up your business</h1>
+    <p>Retail · TZS · Dar es Salaam time</p>
+    <label>Business name<input name="display_name" required maxlength="200"></label>
+    <label>Business ID<input name="slug" pattern="[a-z0-9]+(-[a-z0-9]+)*" minlength="3" maxlength="80" placeholder="duka-moja" required></label>
+    <label>First branch<input name="branch_name" value="Main Branch" maxlength="200" required></label>
+    <button>Create business</button>
+  </form>
+  <section id="workspace" hidden>
+    <div class="top"><div><p class="label" id="day"></p><h1>Business overview</h1></div>
+      <button id="refresh" class="quiet">Refresh ↻</button></div>
+    <div id="summary" class="summary"></div>
+    <section class="history" aria-labelledby="chart-title"><h2 id="chart-title">Checkout revenue</h2><p>Last seven complete days · before later returns</p><div id="chart"></div></section>
+    <aside><span class="label">Suggested next step</span><p id="action"></p></aside>
+    <nav aria-label="Reports">
+      <button data-view="stock" aria-pressed="true">Stock</button>
+      <button data-view="insights" aria-pressed="false">Insights</button>
+      <button data-view="sales" aria-pressed="false">Channels</button>
+      <button data-view="accounts" aria-pressed="false">Accounts</button>
+      <button data-view="lookup" aria-pressed="false">Find products</button>
+    </nav>
+    <section id="panel">
+      <h2 id="heading"></h2>
+      <p id="context"></p>
+      <form id="lookup" hidden method="post">
+        <label>Product or SKU<input name="query" minlength="2" maxlength="100" required></label>
+        <label>Language<select name="language"><option value="en">English</option><option value="sw">Kiswahili</option></select></label>
+        <button>Search</button>
+      </form>
+      <p role="status" id="answer"></p>
+      <section id="evidence" hidden></section>
+      <div id="grid" tabindex="0" role="region" aria-labelledby="heading"></div>
+    </section>
+  </section>
+  <noscript>Enable JavaScript to open your workspace.</noscript>
+</main>
+</body>
+</html>

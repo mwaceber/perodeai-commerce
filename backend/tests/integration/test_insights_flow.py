@@ -90,6 +90,7 @@ def test_onboarding_through_mobile_sale_ledger_and_recommendation():
         assert command(owner, insights, "events/", payload, key).status_code == 200
 
     report = owner.get(insights + "overview/").json()
+    assert report["checkout_history"] == []  # Today is incomplete.
     assert report["today"]["orders"] == 1
     assert Decimal(report["today"]["revenue"]) == amount
     (buyer,) = report["customers"]

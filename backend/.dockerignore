@@ -4,6 +4,10 @@
 !manage.py
 !apps/
 !apps/**/*.py
+!apps/portal/public/
+!apps/portal/public/index.html
+!apps/portal/public/app.css
+!apps/portal/public/app.js
 !config/
 !config/**/*.py
 **/.env*

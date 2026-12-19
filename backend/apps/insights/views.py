@@ -120,6 +120,7 @@ class Overview(NoStoreAPIView):
         result["demand"]["basis"] = (
             "Complete local days only. Original checkouts before later returns. Up to 371 days."
         )
+        result["checkout_history"] = features["days"][-7:]
         result.update({k: features[k] for k in ("currency", "date", "today")})
         return Response(result)
 

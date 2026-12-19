@@ -183,9 +183,12 @@ jobs:
             --cov-report=term-missing \
             -v
 
-      - name: Verify final commercial integrity
+      - name: Verify final commercial and journal integrity
         run: |
           bash ./scripts/database/verify_procurement.sh
+          sudo docker compose exec -T postgres \
+            psql -X -U perodeai_admin -d perodeai_commerce \
+            --set=ON_ERROR_STOP=1 --file=- < scripts/database/restore_checks.sql
 
       - name: Validate OpenAPI specification
         working-directory: backend
