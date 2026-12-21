@@ -11,7 +11,7 @@ const operationTitles = {
 };
 
 const activities = {
-  online:{settings:"Store settings",online_orders:"Review orders",campaigns:"Campaigns and conversions",unsettled:"Unmatched payments",settlements:"Reconcile statement"},
+  online:{settings:"Store settings",online_orders:"Review orders",campaigns:"Campaigns and conversions",watch:"Provider reconciliation and reversals",unsettled:"Unmatched payments",settlements:"Reconcile statement"},
   purchasing:{supplier_create:"Add supplier",supplier_edit:"Edit supplier and terms",order_create:"Create purchase order",orders:"Review and approve orders",purchase_return:"Return goods to supplier"},
   customers:{customer_create:"Add customer",customer_edit:"Customer history and loyalty"},
   inventory:{stocktake:"Count a lot",transfer:"Transfer between warehouses",adjustment:"Adjust stock",counts:"Count history"},
@@ -34,7 +34,7 @@ function operationsPanel(save,error) {
     return node;
   };
   function control(parent,title,id,type="text",initial="",required=true) {
-    const label = element("label",title);
+    const label = element("label",ui(title));
     const node = document.createElement(type === "select" ? "select" : "input");
     if (type !== "select") node.type = type;
     node.id = "op-" + id;
@@ -95,15 +95,16 @@ function operationsPanel(save,error) {
   function prepare(action,label,read,confirmation="I reviewed the details and authorize this action.") {
     reset();
     pending = {action,read};
-    check.querySelector("span").textContent = confirmation;
+    check.querySelector("span").textContent = ui(confirmation);
     save.hidden = check.hidden = confirm.disabled = false;
-    save.textContent = label;
+    save.textContent = ui(label);
   }
   function command() {
     if (!pending || !confirm.checked) throw new Error("review");
     return {route:pending.action.startsWith("shop/") ? pending.action : "operations/" + pending.action,data:{...pending.read(),confirmed:true}};
   }
   const success = result => {
+    if (result.action==="shop_reverse") return "Verified reversal recorded";
     if (result.action==="shop_settlements") return result.matched+" matched"+(result.exceptions.length ? " · Rows "+result.exceptions.join(", ") : "");
     if (result.action==="shop_fulfil") return "Order "+result.state+(result.receipt_number ? " · Sale "+result.receipt_number : "");
     const labels = {shop_publish:"Store settings saved",shop_campaign:"Campaign saved",shop_spend:"Spend recorded",
@@ -453,6 +454,7 @@ function operationsPanel(save,error) {
       }
       note(statement,"Commercial record only. No fiscal certification.");
       button(parent,"Print invoice",() => window.print());
+      fiscalPreview(parent,row.id);
       const choices = {"":"Review only"};
       if (scaled(row.due,2)) choices.payment="Record payment";
       if (Object.keys(available).length) choices.return="Return goods";
@@ -655,6 +657,89 @@ function operationsPanel(save,error) {
       return Object.fromEntries(fields.map((field,i)=>[field,cells[i].trim()]));
     })}),"I checked the source statement. Matches are final and do not post fees to the ledger.");
   }
+  function fiscalPreview(area,sale_id) {
+    const section=element("details","");
+    section.append(element("summary","TRA preparation · VAT workpaper"));
+    area.append(section);
+    const part=box(section);
+    section.ontoggle=()=>{
+      if (!section.open || part.childElementCount) return;
+      const request=data=>api(root()+"retail/shop/fiscal-preview/",{sale_id,...data});
+      guard(part,async()=>{
+        const draft=await request({});
+        if (!part.isConnected) return;
+        heading(part,draft.receipt+" · "+draft.sale_date+" · "+money(draft.total));
+        note(part,"Draft only. Confirm registration, legal name, dates and buyer requirements. Nothing here is stored or issued to TRA.");
+        if (draft.fiscal_reference) note(part,"Reference · "+draft.fiscal_reference);
+        const fields={};
+        for (const [key,label] of Object.entries({seller_name:"Seller legal name",seller_tin:"Seller TIN",seller_vrn:"Seller VRN",
+          buyer_name:"Buyer legal name",buyer_address:"Buyer address",buyer_tin:"Buyer TIN",buyer_vrn:"Buyer VRN"})) {
+          fields[key]=control(part,label,key,"text","",false);
+        }
+        const required=control(part,"Buyer particulars required","buyer-required","checkbox",true,false);
+        const lines=draft.lines.map(row=>{
+          note(part,row.sku+" · "+row.description+" · "+money(row.total));
+          return {line:row.line,category:control(part,"Tax category","cat-"+row.line,"text","",false),
+            tax:control(part,"Included VAT","vat-"+row.line,"text","",false)};
+        });
+        const status=element("small","");
+        status.role="status";
+        let sequence=0;
+        part.oninput=()=>{sequence++;status.textContent="";};
+        button(part,"Check draft",()=>guard(part,async()=>{
+          const seq=++sequence;
+          status.textContent="";
+          const data=Object.fromEntries(Object.entries(fields).filter(([,n])=>value(n)).map(([k,n])=>[k,value(n)]));
+          data.buyer_required=required.checked;
+          data.taxes=lines.map(r=>({line:r.line,category:value(r.category),included_vat:value(r.tax)}));
+          const reviewed=await request(data);
+          if (seq!==sequence) return;
+          status.textContent="Net "+money(reviewed.exclusive)+" · VAT "+money(reviewed.included_vat)+
+            (reviewed.review.length ? " · Check "+reviewed.review.join(", ") : " · Arithmetic checked. Verify externally before issue.");
+        }));
+        part.append(status);
+      });
+    };
+  }
+  function watchPayments(area,rows,cfg) {
+    note(area,"Provider status and statement matches are separate. Review returned funds before shipping. No transfer is initiated.");
+    if (!cfg.billpay) note(area,"Live status checks are disabled for this organization.");
+    const active=rows.filter(r=>!["credited","REFUNDED","REVERSED"].includes(r.provider_status));
+    const state=element("small","");
+    state.role="status";
+    if (cfg.billpay && active.length) {
+      const path=root()+"retail/shop/sync/";
+      const run=button(area,"Check "+active.length+" collections on this page",async()=>{
+        run.disabled=true;
+        let count=0;
+        for (const row of active) {
+          if (!area.isConnected || path!==root()+"retail/shop/sync/") return;
+          state.textContent="Checking "+(++count)+" of "+active.length;
+          try {
+            const result=await api(path,{order_id:row.id,confirmed:true},crypto.randomUUID());
+            row.failed=false;
+            row.provider_status=result.provider_status;
+          } catch { row.failed=true; }
+        }
+        if (!area.isConnected) return;
+        reset();
+        area.replaceChildren();
+        watchPayments(area,rows,cfg);
+      });
+      area.append(state);
+    }
+    directory(area,rows,"Collection",r=>[r.receipt,r.failed ? "Check failed" : r.provider_status || "Unchecked",money(r.total)].join(" · "),(part,row)=>{
+      note(part,row.id+" · "+row.receipt+" · "+(row.provider_status || "No verified update"));
+      if (row.failed) note(part,"Check provider evidence before continuing. Reopen this activity and retry.");
+      if (["REVERSED","REFUNDED"].includes(row.provider_status)) {
+        note(part,"Provider returned funds. Stop handover. Verify physical returns and existing refunds in Customer invoices.");
+        if (business.selectedOptions[0].dataset.role==="owner" && scaled(row.refund_due,2)===scaled(row.total,2)) {
+          prepare("shop/reverse","Record verified reversal",()=>({order_id:row.id}),
+            "I verified the full return and provider reversal. This records the refund once without sending money.");
+        }
+      }
+    });
+  }
   function onlineOrder(area,cfg,row) {
     const order_id=row.id;
     heading(area,row.state+" · "+money(row.total)+" · "+row.warehouse);
@@ -671,7 +756,10 @@ function operationsPanel(save,error) {
     }
     const moves={requested:{accepted:"Accept and record sale",cancelled:"Decline request"},accepted:{ready:"Mark packed and ready"},
       ready:row.address ? {dispatched:"Dispatch delivery"} : {fulfilled:"Confirm pickup"},dispatched:{fulfilled:"Confirm delivery"}};
-    const choices={...moves[row.state]};
+    if (row.provider_status) note(area,"Provider · "+row.provider_status);
+    const stop=["REVERSED","REFUNDED","credited"].includes(row.provider_status);
+    if (stop) note(area,"Funds returned. Do not release goods.");
+    const choices=stop ? {} : {...moves[row.state]};
     if (choices.fulfilled && scaled(row.due,2)>0n) {
       delete choices.fulfilled;
       note(area,"Collect the outstanding balance before confirming handover.");
@@ -722,6 +810,7 @@ function operationsPanel(save,error) {
       }
       if (offset) button(area,"Previous page",()=>page(offset-50));
       if (has_more) button(area,"Next page",()=>page(offset+50));
+      if (mode==="watch") return watchPayments(box(area),items,cfg);
       if (mode==="campaigns") {
         const rows=[{id:"+",title:"Create campaign"},...items.map(r=>({...r,id:r.code}))];
         return directory(area,rows,"Campaign",r=>r.title+(r.code ? " · "+r.code+(r.active ? "" : " · Paused") : ""),
@@ -758,7 +847,7 @@ function operationsPanel(save,error) {
   }
   function open(group,config) {
     options=config;
-    menu.replaceChildren(...Object.entries(activities[group]).map(([id,name]) => new Option(name,id)));
+    menu.replaceChildren(...Object.entries(activities[group]).map(([id,name]) => new Option(ui(name),id)));
     changeActivity();
   }
   menu.onchange = changeActivity;

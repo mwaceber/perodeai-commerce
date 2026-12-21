@@ -138,3 +138,134 @@ def test_sentiment_abstains_on_negation_ambiguity_and_unknown_words():
     assert summary["positive"] == summary["negative"] == 2
     assert summary["uncertain"] == 4
     assert "unknown" not in json.dumps(summary)
+
+
+def test_seasonality_compares_identical_out_of_time_folds():
+    weekly = [2, 1, 1, 1, 1, 1, 7]
+    series = history(weekly * 5)
+    model = report(days=series)["demand"]["seasonal"]
+    assert model["folds"] == 1
+    assert [int(d["units"]) for d in model["daily"]] == weekly
+    assert model["evaluation"]["revenue"]["daily_mae"] == "0.0000"
+    shifted = report(days=history(weekly * 4 + [n + 1 for n in weekly]))["demand"][
+        "seasonal"
+    ]
+    assert shifted["evaluation"]["units"] == {
+        "daily_mae": "1.0000",
+        "previous_week_mae": "1.0000",
+        "beats_previous_week": False,
+    }
+    assert report(days=series[:27])["demand"]["seasonal"]["daily"] == []
+
+
+def test_retention_holdout_and_tied_peer_ranks():
+    rows = [
+        dict(
+            id=i,
+            frequency=4,
+            monetary="500",
+            recency_days=16,
+            age=16,
+            n=3,
+            span=20,
+            past_n=3,
+            prior_age=2,
+        )
+        for i in range(5)
+    ]
+    result = report(
+        customers=rows, holdout=[[16, 20, 3, 0], [15, 20, 3, 1], [1, 20, 3, 0]]
+    )
+    assert result["retention_holdout"]["precision"] == "0.5000"
+    assert result["retention_holdout"]["recall"] == "0.5000"
+    assert {x["rfm"] for x in result["customers"]} == {"333"}
+    assert result["customers"][0]["overdue_index"] == 80
+    assert result["customers"][0]["intervention"] == "check_service"
+    assert result["customers"][0]["previous_activity"] == "active"
+
+
+def test_stock_policy_contribution_and_anonymous_paths():
+    item = {
+        "variant_id": "v",
+        "price": "10",
+        "unit_cost": "8",
+        "unit_code": "EA",
+        "units_30d": "30",
+        "available": "2",
+        "squares": "60",
+        "lead_days": 4,
+        "deliveries": 2,
+    }
+    campaign = {
+        "campaign": "JUNE",
+        "channel": "web",
+        "views": 100,
+        "carts": 12,
+        "orders": 10,
+        "revenue": "100",
+        "cost": "70",
+        "spend": "50",
+    }
+    result = report(
+        stock=[item],
+        days=history([1] * 30),
+        channels=[campaign],
+        journeys=[
+            {"campaign": "JUNE", "started": 4, "progressed": 3, "out_of_order": 1}
+        ],
+    )
+    stock = result["stock"][0]
+    assert (
+        stock["safety_stock"],
+        stock["reorder_point"],
+        stock["suggested_units"],
+    ) == ("2", "6", "11")
+    assert stock["stockout_in_days"] == 2
+    assert stock["price_scenarios"][0]["volume_pct_to_keep_profit"] == "133.3333"
+    row = result["channels"][0]
+    assert row["contribution"] == "-20" and row["budget_review"] == "review_loss"
+    assert row["bottleneck"] == "discovery"
+    assert result["journeys"][0]["progress_pct"] == "75.0000"
+    assert result["quality"]["out_of_order_carts"] == 1
+
+
+def test_monitoring_never_promotes_unvalidated_features():
+    checks = report()["qualification"]
+    assert len({r["product"] for r in checks["checks"]}) == 9
+    assert not checks["validated"] and not checks["automatic_actions"]
+    assert all(c["count"] == 0 and c["fallback"] for c in checks["checks"])
+
+
+@pytest.mark.parametrize(
+    "text,label,category",
+    [
+        ("Huduma nzuri", "positive", "service"),
+        ("Service is excellent", "positive", "service"),
+        ("Bidhaa imevunjika", "negative", "quality"),
+        ("Parcel arrived broken", "negative", "quality"),
+        ("Usafirishaji umechelewa", "negative", "delivery"),
+        ("Delivery is late", "negative", "delivery"),
+        ("Bei ghali", "negative", "price"),
+        ("Expensive", "negative", "price"),
+        ("Not good", "uncertain", "other"),
+        ("Si nzuri", "uncertain", "other"),
+    ],
+)
+def test_two_language_synthetic_review_examples(text, label, category):
+    from apps.insights.metrics import sentiment, topic
+
+    assert sentiment([text])[label] == 1
+    assert topic(text) == category
+
+
+def test_demand_range_drift_and_forward_coverage():
+    prior = history([1] * 84)
+    initial = report(days=prior)["demand"]["seasonal"]
+    assert initial["daily"][0]["units_range"] == ["1", "1"]
+    assert initial["monitoring"]["units"]["coverage"] is None
+    shock = history([1] * 84 + [8] * 7)
+    watch = report(days=shock)["demand"]["seasonal"]["monitoring"]["units"]
+    assert watch["tested_days"] == 7 and watch["coverage"] == "0.0000"
+    assert watch["drift_review"]
+    del shock[1]
+    assert "units_range" not in report(days=shock)["demand"]["seasonal"]["daily"][0]

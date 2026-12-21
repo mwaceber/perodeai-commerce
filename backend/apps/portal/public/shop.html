@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Online shop · PerodeAI</title>
   <link rel="stylesheet" href="/workspace/app.css">
+  <script defer src="/workspace/language.js"></script>
   <script defer src="/workspace/shop.js"></script>
 </head>
 <body id="shop">
-<header><strong>PerodeAI · Duka</strong><a href="#basket" id="cart-link">Cart</a></header>
+<header><a id="switch-language" href="?lang=sw">Kiswahili</a><strong>PerodeAI · Duka</strong><a href="#basket" id="cart-link">Cart</a></header>
 <main>
   <p id="shop-message" role="status">Opening the store…</p>
   <section id="tracking" hidden aria-label="Order status">
@@ -20,6 +21,8 @@
     <div id="shelves">
       <div>
         <form id="find" class="finder"><label>Find a product<input type="search" maxlength="100" placeholder="Name or SKU"></label><button>Search</button></form>
+        <button id="compare" type="button" class="quiet">Compare prices</button>
+        <p id="comparison" role="status"></p>
         <label class="check" id="consent-label" hidden><input id="consent" type="checkbox"> Allow this shop to count campaign visits, carts and purchases.</label>
         <div id="products"></div><button id="more" hidden class="quiet">More products</button>
       </div>

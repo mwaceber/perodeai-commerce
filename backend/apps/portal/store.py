@@ -16,6 +16,7 @@ from apps.sales.serializers import AmountField, PositiveAmountField
 from apps.tenancy.onboarding import actor_arguments, encode_payload, json_call
 
 from . import billpay
+from .fiscal import FiscalPreview
 
 
 class ShopCatalog(s.Serializer):
@@ -95,7 +96,9 @@ def public_view(action, contract):
 
 
 class ShopQuery(s.Serializer):
-    section = s.ChoiceField(choices=["settings", "orders", "campaigns", "unsettled"])
+    section = s.ChoiceField(
+        choices=["settings", "orders", "campaigns", "unsettled", "watch"]
+    )
     offset = s.IntegerField(min_value=0, max_value=100000, default=0)
     order_id = s.UUIDField(default=None)
 
@@ -109,8 +112,11 @@ class ShopRead(NoStoreAPIView):
     )
     def post(self, request, organization_id):
         q = strict_validate(ShopQuery, request.data)
+        sql = "SELECT platform.shop_read(%s,%s,%s,%s,%s,%s,%s)::text"
+        if q["section"] in ("orders", "unsettled", "watch"):
+            sql = "SELECT platform.bill_review(%s,%s,%s,%s,%s,%s,%s)::text"
         result = json_call(
-            "SELECT platform.shop_read(%s,%s,%s,%s,%s,%s,%s)::text",
+            sql,
             [
                 *actor_arguments(request),
                 organization_id,
@@ -225,7 +231,9 @@ def manager(action, contract):
             ]
             sql = "SELECT platform.shop_command(%s,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb)::text"
             evidence = {}
-            if action in ("bill", "collect"):
+            if action in ("sync", "reverse"):
+                sql = "SELECT platform.bill_command(%s,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb)::text"
+            if action in ("bill", "collect", "sync"):
                 # Never hold an organization lock across a provider request.
                 preflight = json_call(sql, [*args, None])
                 if preflight.get("replayed"):
@@ -252,7 +260,10 @@ public_urls = [
         "event": ShopEvent,
     }.items()
 ]
-urlpatterns = [path("review/", ShopRead.as_view())] + [
+urlpatterns = [
+    path("fiscal-preview/", FiscalPreview.as_view()),
+    path("review/", ShopRead.as_view()),
+] + [
     path(name + "/", manager(name, contract))
     for name, contract in {
         "publish": ShopPublish,
@@ -260,6 +271,8 @@ urlpatterns = [path("review/", ShopRead.as_view())] + [
         "spend": ShopSpend,
         "fulfil": FulfilOrder,
         "fiscal": FiscalRecord,
+        "sync": OrderReview,
+        "reverse": OrderReview,
         "bill": OrderReview,
         "collect": BillCollection,
         "settlements": SettlementBatch,

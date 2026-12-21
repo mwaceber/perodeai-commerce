@@ -12,6 +12,7 @@ const storage = "perodeai.shop."+slug+".";
 const form = el("order");
 const cart = new Map();
 const campaign = (new URLSearchParams(location.search).get("campaign") || "").toUpperCase();
+let shown=[], lastSearch="";
 let shop, offset=0, sequence=0, query="", busy=false, visitor, ticket;
 
 async function api(action,data) {
@@ -55,14 +56,14 @@ el("consent").onchange = () => {
 };
 function summary() {
   form.elements.confirmed.checked=false;
-  el("cart-link").textContent="Cart ("+cart.size+")";
+  el("cart-link").textContent=say("Cart (","Kikapu (")+cart.size+")";
   sessionStorage.setItem(storage+"cart",JSON.stringify([...cart.values()]));
   try {
-    el("cart-total").textContent=cart.size ? "Total "+money(total()) : "Your cart is empty.";
+    el("cart-total").textContent=cart.size ? say("Total ","Jumla ")+money(total()) : say("Your cart is empty.","Kikapu chako ni tupu.");
     el("cart-error").textContent="";
   } catch {
     el("cart-total").textContent="";
-    el("cart-error").textContent="Enter a positive quantity. Counted units must be whole.";
+    el("cart-error").textContent=say("Enter a positive quantity. Counted units must be whole.","Weka kiasi zaidi ya sifuri. Bidhaa zinazohesabika ziwe kwa namba kamili.");
   }
 }
 function renderCart() {
@@ -72,10 +73,10 @@ function renderCart() {
     const qty=make("input","");
     qty.inputMode="decimal";
     qty.maxLength=21;
-    qty.setAttribute("aria-label","Quantity for "+item.name);
+    qty.setAttribute("aria-label",say("Quantity for ","Kiasi cha ")+item.name);
     qty.value=item.quantity;
     qty.oninput=()=>{item.quantity=qty.value.trim();summary();};
-    const remove=make("button","Remove");
+    const remove=make("button",say("Remove","Ondoa"));
     remove.className="quiet";
     remove.onclick=()=>{cart.delete(item.id);renderCart();};
     line.append(make("span",item.name+" · "+item.sku+" · "+money(item.price)+"/"+item.unit_code),qty,remove);
@@ -86,13 +87,13 @@ function renderCart() {
 }
 function product(item) {
   const card=make("article","");
-  const add=make("button","Add to cart");
+  const add=make("button",say("Add to cart","Weka kwenye kikapu"));
   add.onclick=()=>{
     if (cart.has(item.id)) {
       el("basket").scrollIntoView();
       return;
     }
-    if (cart.size>=50) { el("cart-error").textContent="Limit 50 products per order."; return; }
+    if (cart.size>=50) { el("cart-error").textContent=say("Limit 50 products per order.","Kikomo ni bidhaa 50 kwa agizo."); return; }
     cart.set(item.id,{...item,quantity:"1"});
     renderCart();
     logEvent("cart");
@@ -106,6 +107,11 @@ async function load(append=false) {
   el("more").hidden=true;
   if (!append) {
     query=el("find").querySelector("input").value.trim();
+    el("comparison").textContent="";
+    const follow=/^(compare|cheapest|linganisha|bei rahisi|nafuu)[? ]*$/i.test(query);
+    query=follow ? lastSearch : query.replace(/^(?:bei ya|tafuta|ninahitaji|mnayo|price of|find|show me|do you have) +/i,"").replace(/[?]+$/,"");
+    lastSearch=query;
+    shown=[];
     offset=0;
     el("products").replaceChildren();
   }
@@ -114,9 +120,9 @@ async function load(append=false) {
     if (seq!==sequence) return;
     if (!shop) {
       for (const item of JSON.parse(sessionStorage.getItem(storage+"cart") || "[]")) cart.set(item.id,item);
-      if (data.delivery) el("delivery").add(new Option("Delivery","delivery"));
+      if (data.delivery) el("delivery").add(new Option(say("Delivery","Ufikishaji"),"delivery"));
     } else if (data.revision!==shop.revision) {
-      el("shop-message").textContent="Store settings changed. Reload before continuing.";
+      el("shop-message").textContent=say("Store settings changed. Reload before continuing.","Duka limebadilika. Pakia ukurasa tena kabla ya kuendelea.");
       return;
     }
     shop=data;
@@ -125,16 +131,33 @@ async function load(append=false) {
     el("consent-label").hidden=!data.campaign;
     el("market").hidden=false;
     el("shop-message").textContent="";
+    shown.push(...data.items);
+    el("comparison").textContent="";
     el("products").append(...data.items.map(product));
     offset+=data.items.length;
-    if (!offset) el("products").textContent="No matching products in stock.";
+    if (!offset) el("products").textContent=say("No matching products in stock.","Hakuna bidhaa inayolingana iliyopo sasa.");
     el("more").hidden=!data.has_more;
     renderCart();
   } catch {
-    if (seq===sequence) el("shop-message").textContent="Store unavailable. Check your connection and reload.";
+    if (seq===sequence) el("shop-message").textContent=say("Store unavailable. Check your connection and reload.","Duka halipatikani. Kagua mtandao na upakie ukurasa tena.");
   }
 }
-el("find").onsubmit=e=>{e.preventDefault();load();};
+el("compare").onclick=()=>{
+  const groups=new Map();
+  for (const item of shown) {
+    const best=groups.get(item.unit_code);
+    if (!best || decimal(item.price,4)<decimal(best.price,4)) groups.set(item.unit_code,item);
+  }
+  el("comparison").textContent=shown.length ? say("Lowest displayed price per unit · ","Bei ya chini iliyoonyeshwa kwa kila kipimo · ")+
+    [...groups.values()].map(i=>i.name+" · "+i.sku+" · "+money(i.price)+"/"+i.unit_code).join(" | ") :
+    say("Search for products first.","Tafuta bidhaa kwanza.");
+};
+el("find").onsubmit=async e=>{
+  e.preventDefault();
+  const compare=/^(compare|cheapest|linganisha|bei rahisi|nafuu)[? ]*$/i.test(el("find").querySelector("input").value.trim());
+  await load();
+  if (compare) el("compare").click();
+};
 el("more").onclick=()=>load(true);
 el("delivery").onchange=()=>{
   const delivery=el("delivery").value==="delivery";
@@ -151,11 +174,11 @@ function showOrder(data) {
   el("market").hidden=el("cart-link").hidden=true;
   el("tracking").hidden=false;
   el("shop-message").textContent="";
-  const labels={requested:"Waiting for store confirmation",accepted:"Sale accepted",ready:"Ready for handover",
-    dispatched:"Out for delivery",fulfilled:"Completed",cancelled:"Cancelled"};
-  el("progress").textContent="Order "+data.id.slice(0,8)+" · "+labels[data.state]+" · "+data.currency+" "+data.total+
+  const labels={requested:say("Waiting for store confirmation","Tunasubiri uthibitisho wa duka"),accepted:say("Sale accepted","Agizo limekubaliwa"),ready:say("Ready for handover","Tayari kukabidhiwa"),
+    dispatched:say("Out for delivery","Agizo liko njiani"),fulfilled:say("Completed","Imekamilika"),cancelled:say("Cancelled","Imeghairiwa")};
+  el("progress").textContent=say("Order ","Agizo ")+data.id.slice(0,8)+" · "+labels[data.state]+" · "+data.currency+" "+data.total+
     (data.due!=null ? " · Due "+data.due : "")+
-    (data.bill_number ? " · ClickPesa BillPay number "+data.bill_number+". Verify the merchant before paying." : "")+
+    (data.bill_number ? " · ClickPesa BillPay number "+data.bill_number+say(". Verify the merchant before paying.",". Hakiki jina la muuzaji kabla ya kulipa.") : "")+
     " · Keep this tab open to check your order.";
   el("forget").hidden=!["fulfilled","cancelled"].includes(data.state);
 }
@@ -165,8 +188,8 @@ async function check() {
     const result=await api("track",{ticket});
     if (result.state!=="unknown") return showOrder(result);
     await load();
-    el("shop-message").textContent="No confirmed result yet. Retry the original order in this tab using the same details.";
-  } catch { el("shop-message").textContent="Retry the status check when connected."; }
+    el("shop-message").textContent=say("No confirmed result yet. Retry the original order in this tab using the same details.","Bado hakuna uthibitisho. Jaribu tena hapa kwa taarifa zilezile.");
+  } catch { el("shop-message").textContent=say("Retry the status check when connected.","Kagua tena baada ya kuunganisha mtandao."); }
   finally { el("check").disabled=false; }
 }
 form.onsubmit=async e=>{
@@ -190,10 +213,10 @@ form.onsubmit=async e=>{
     if (!retry && ["400","409","403","429"].includes(error.message)) {
       sessionStorage.removeItem(storage+"ticket");
       ticket=null;
-      el("cart-error").textContent="Check contact details, stock and prices. Remove outdated items and add again after refreshing.";
+      el("cart-error").textContent=say("Check contact details, stock and prices. Remove outdated items and add again after refreshing.","Kagua mawasiliano, bidhaa na bei. Ondoa zilizobadilika na uziweke tena baada ya kupakia upya.");
     } else {
       el("tracking").hidden=false;
-      el("shop-message").textContent="Result uncertain. Check status before retrying.";
+      el("shop-message").textContent=say("Result uncertain. Check status before retrying.","Hakuna uhakika. Kagua hali kabla ya kujaribu tena.");
       await check();
     }
   } finally { busy=false; el("market").inert=false; }
@@ -204,4 +227,4 @@ try {
   ticket=sessionStorage.getItem(storage+"ticket");
   if (ticket) { el("tracking").hidden=false;check(); }
   else load();
-} catch { el("shop-message").textContent="Allow tab storage for retry protection."; }
+} catch { el("shop-message").textContent=say("Allow tab storage for retry protection.","Ruhusu hifadhi ya ukurasa kuzuia kurudia agizo."); }

@@ -2826,8 +2826,8 @@ paths:
   /api/v1/organizations/{organization_id}/insights/assistant/:
     post:
       operationId: organizations_insights_assistant_create
-      description: Read-only bilingual lookup. No generated SQL, instructions or checkout
-        actions.
+      description: Retrieve current tenant offers and hand off to separate confirmed
+        checkout.
       parameters:
       - in: path
         name: organization_id
@@ -8326,6 +8326,34 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/organizations/{organization_id}/retail/shop/fiscal-preview/:
+    post:
+      operationId: organizations_retail_shop_fiscal_preview_create
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Store
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FiscalInputs'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/organizations/{organization_id}/retail/shop/fulfil/:
     post:
       operationId: store_fulfil
@@ -8395,6 +8423,46 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ShopPublish'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/shop/reverse/:
+    post:
+      operationId: store_reverse
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Store
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderReview'
         required: true
       security:
       - cookieAuth: []
@@ -8509,6 +8577,46 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ShopSpend'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/organizations/{organization_id}/retail/shop/sync/:
+    post:
+      operationId: store_sync
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: Retail-Actor
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Store
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderReview'
         required: true
       security:
       - cookieAuth: []
@@ -10304,9 +10412,19 @@ components:
           items:
             type: object
             additionalProperties: {}
+        context:
+          type: string
+        recommendation:
+          type: string
+          nullable: true
+        checkout_requires_confirmation:
+          type: boolean
       required:
       - answer
+      - checkout_requires_confirmation
+      - context
       - products
+      - recommendation
     AttributeDefinition:
       type: object
       properties:
@@ -10834,6 +10952,41 @@ components:
           type: integer
       required:
       - expired_count
+    FiscalInputs:
+      type: object
+      properties:
+        sale_id:
+          type: string
+          format: uuid
+        seller_name:
+          type: string
+          maxLength: 200
+        seller_tin:
+          type: string
+          maxLength: 40
+        seller_vrn:
+          type: string
+          maxLength: 40
+        buyer_required:
+          type: boolean
+        buyer_name:
+          type: string
+          maxLength: 200
+        buyer_address:
+          type: string
+          maxLength: 300
+        buyer_tin:
+          type: string
+          maxLength: 40
+        buyer_vrn:
+          type: string
+          maxLength: 40
+        taxes:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaxLine'
+      required:
+      - sale_id
     FiscalRecord:
       type: object
       properties:
@@ -11925,6 +12078,9 @@ components:
           type: string
           maxLength: 100
           minLength: 2
+        previous:
+          type: string
+          maxLength: 100
         language:
           allOf:
           - $ref: '#/components/schemas/LanguageCodeEnum'
@@ -13603,12 +13759,14 @@ components:
       - orders
       - campaigns
       - unsettled
+      - watch
       type: string
       description: |-
         * `settings` - settings
         * `orders` - orders
         * `campaigns` - campaigns
         * `unsettled` - unsettled
+        * `watch` - watch
     Settings:
       type: object
       properties:
@@ -14042,6 +14200,24 @@ components:
       required:
       - is_active
       - name
+    TaxLine:
+      type: object
+      properties:
+        line:
+          type: integer
+          maximum: 100
+          minimum: 1
+        category:
+          type: string
+          maxLength: 40
+        included_vat:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,26}(?:\.\d{0,2})?$
+      required:
+      - category
+      - included_vat
+      - line
     TokenCompletion:
       type: object
       properties:

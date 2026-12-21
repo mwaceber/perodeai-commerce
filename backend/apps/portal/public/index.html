@@ -5,13 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PerodeAI Commerce</title>
   <link rel="stylesheet" href="/workspace/app.css">
+  <script defer src="/workspace/language.js"></script>
   <script defer src="/workspace/payables.js"></script>
   <script defer src="/workspace/operations.js"></script>
   <script defer src="/workspace/retail.js"></script>
   <script defer src="/workspace/app.js"></script>
 </head>
 <body>
-<header>
+<header><a id="switch-language" href="?lang=sw">Kiswahili</a>
   <a class="brand" href="/" aria-label="PerodeAI Commerce home">
     <svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true">
       <rect width="40" height="40" rx="12" fill="#154f42"/>
@@ -102,6 +103,7 @@
         <button>Search</button>
       </form>
       <p role="status" id="answer"></p>
+      <div id="matches" class="tools"></div>
       <section id="evidence" hidden></section>
       <div id="grid" tabindex="0" role="region" aria-labelledby="heading"></div>
     </section>

@@ -180,7 +180,7 @@ function retailWorkspace() {
         const row = clone("delivery-row");
         row.querySelector("strong").textContent = line.sku + " · " + line.description;
         row.querySelector("small").textContent = decimal(line.remaining) + " " + line.unit_code +
-          " outstanding · " + money(line.unit_cost) + " per " + line.unit_code;
+          " outstanding · " + money(line.unit_cost) + say(" per "," kwa ") + line.unit_code;
         const select = row.querySelector("select");
         fill(select,line.lots);
         if (line.lots.length !== 1) select.prepend(new Option(line.lots.length ? "Choose lot" : "No eligible lots","",true,true));
@@ -240,9 +240,9 @@ function retailWorkspace() {
     const label = byId("balance");
     try {
       const {remaining,rows} = tenderState();
-      if (remaining < 0n) label.textContent = "Over by " + money(formatAmount(-remaining));
-      else if (remaining > 0n) label.textContent = "Still due " + money(formatAmount(remaining));
-      else label.textContent = rows.every(r => r.units > 0n) ? "Fully allocated" : "Enter each payment amount.";
+      if (remaining < 0n) label.textContent = say("Over by ","Ziada ") + money(formatAmount(-remaining));
+      else if (remaining > 0n) label.textContent = say("Still due ","Bado ") + money(formatAmount(remaining));
+      else label.textContent = rows.every(r => r.units > 0n) ? say("Fully allocated","Malipo yamekamilika") : say("Enter each payment amount.","Weka kila kiasi cha malipo.");
     } catch {
       label.textContent = "Check amount precision for " + options.currency + ".";
     }
@@ -295,7 +295,7 @@ function retailWorkspace() {
     select.replaceChildren(...rows.map(r => new Option(r.name, r.id)));
   }
 
-  async function open(action) {
+  async function open(action,sku="") {
     if (modal.open || !storageKey) return;
     const ticket = ++generation;
     try {
@@ -319,7 +319,7 @@ function retailWorkspace() {
       showRecovery();
       return;
     }
-    const [title, note, label] = tasks[task];
+    const [title, note, label] = tasks[task].map(ui);
     byId("task-title").textContent = title;
     byId("task-note").textContent = "Loading…";
     save.textContent = label;
@@ -346,6 +346,7 @@ function retailWorkspace() {
         byId("add-line").hidden = action !== "checkout";
         lot.required = field("quantity").required = action === "receipts";
         if (action === "checkout") {
+          filter.value=sku;
           await findCustomers();
           if (ticket !== generation) return;
           addPayment();
@@ -365,7 +366,7 @@ function retailWorkspace() {
   function availability() {
     const item = items.find(i => i.lot_id === lot.value);
     byId("availability").textContent = item
-      ? decimal(item.available) + " " + item.unit_code + " available · " + money(item.unit_price) + " per " + item.unit_code
+      ? decimal(item.available) + " " + item.unit_code + say(" available · "," zilizopo · ") + money(item.unit_price) + say(" per "," kwa ") + item.unit_code
       : "No matching products. Check your filter or add a product.";
     if (options.has_more) byId("availability").textContent += " Showing 100 matches. Narrow the filter.";
   }
@@ -374,7 +375,7 @@ function retailWorkspace() {
     const seq = ++searchNumber;
     items = [];
     lot.replaceChildren();
-    byId("availability").textContent = "Checking stock…";
+    byId("availability").textContent = say("Checking stock…","Tunakagua bidhaa…");
     const query = new URLSearchParams({warehouse_id:warehouse.value, search:filter.value.trim()});
     try {
       const data = await api(path + "options/?" + query);
@@ -409,14 +410,14 @@ function retailWorkspace() {
     list.replaceChildren();
     for (const [id,row] of cart) {
       const line = element("div", row.label + " · " + decimal(row.quantity) + " × " + money(row.unit_price));
-      const remove = element("button","Remove");
+      const remove = element("button",say("Remove","Ondoa"));
       remove.type = "button";
       remove.className = "quiet";
       remove.onclick = () => { cart.delete(id); renderCart(); };
       line.append(remove);
       list.append(line);
     }
-    byId("total").textContent = "Total " + money(formatAmount(cartTotal()));
+    byId("total").textContent = say("Total ","Jumla ") + money(formatAmount(cartTotal()));
     updatePayments();
     warehouse.disabled = cart.size > 0;
   }
@@ -449,13 +450,13 @@ function retailWorkspace() {
     payments.hidden = byId("balance").hidden = byId("split").hidden = later;
     for (const input of payments.querySelectorAll("select,input,button")) input.disabled = later;
     customer.required = later;
-    byId("task-note").textContent = later ? "Record an unpaid sale for a named customer. Stock is deducted now. Collect funds under Customer invoices."
-      : tasks.checkout[1]+" Currency "+options.currency+".";
+    byId("task-note").textContent = later ? say("Record an unpaid sale for a named customer. Stock is deducted now. Collect funds under Customer invoices.","Rekodi mauzo ya mkopo. Bidhaa zinaondolewa sasa. Pokea malipo kupitia Ankara za wateja.")
+      : ui(tasks.checkout[1])+say(" Currency "," Sarafu ")+options.currency+".";
     field("confirmed").checked = false;
     byId("checkout-confirm").textContent = later
-      ? "I confirm the goods are sold and this customer owes the full amount."
-      : "I have verified receipt of the full amount.";
-    save.textContent = later ? "Issue unpaid invoice" : "Complete sale";
+      ? say("I confirm the goods are sold and this customer owes the full amount.","Nathibitisha bidhaa zimeuzwa na mteja anadaiwa kiasi chote.")
+      : say("I have verified receipt of the full amount.","Nimehakikisha kuwa kiasi chote kimepokelewa.");
+    save.textContent = later ? say("Issue unpaid invoice","Toa ankara ya mkopo") : say("Complete sale","Kamilisha mauzo");
   }
   field("on_account").onchange = invoiceMode;
 
@@ -546,7 +547,7 @@ function retailWorkspace() {
         key = crypto.randomUUID();
         try { localStorage.setItem(slot,key); } catch { throw new Error("blocked"); }
       }
-      feedback.textContent = "Checking with the server…";
+      feedback.textContent = say("Checking with the server…","Tunathibitisha kwenye seva…");
       const result = await api(path + route + "/",data,key);
       if (ticket !== generation) return;
       const text = success(result);
@@ -592,5 +593,5 @@ function retailWorkspace() {
     addPayment();
     (payments.childElementCount === 2 ? payments.firstElementChild : payments.lastElementChild).querySelector("input").focus();
   };
-  return {clear,resume};
+  return {clear,resume,review:sku=>open("checkout",sku)};
 }

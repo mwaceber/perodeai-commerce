@@ -14,7 +14,9 @@ from django.test import override_settings
 from apps.portal import billpay
 from tests.integration import test_business_management as auth
 from tests.integration import test_sales as sales
+from tests.integration.test_finance_commerce import trial_balance
 from tests.integration.test_integrity import assert_integrity, compete
+from tests.integration.test_inventory import command
 from tests.integration.test_retail import endpoint
 from tests.integration.test_workspace_browser import QuietHandler, browser
 
@@ -133,6 +135,15 @@ def test_order_consent_campaign_isolation_and_fulfilment():
     )
     web = next(r for r in overview["channels"] if r["campaign"] == "JULY")
     assert web["orders"] == web["views"] == web["carts"] == 1
+    assert overview["journeys"] == [
+        {
+            "campaign": "JULY",
+            "started": 1,
+            "progressed": 1,
+            "out_of_order": 0,
+            "progress_pct": "100.0000",
+        }
+    ]
     assert Decimal(web["cart_to_order_pct"]) == 100
     assert manage(f, "fiscal", oid | {"reference": "SYNTHETIC-ONLY"}).status_code == 201
     assert (
@@ -149,6 +160,8 @@ def test_order_consent_campaign_isolation_and_fulfilment():
 @pytest.mark.parametrize("method", ["bank_transfer", "mobile_money"])
 def test_provider_verification_and_statement_matching(monkeypatch, method):
     f = setup()
+    f["finance"] = f"/api/v1/organizations/{f['org']}/accounting/"
+    assert command(f["owner"], f["finance"], "enable/", {}).status_code == 201
     order = open_store(f)
     order["address"] = ""
     result = guest(f, "order", order).json()
@@ -215,9 +228,14 @@ def test_provider_verification_and_statement_matching(monkeypatch, method):
         provider[field] = bad
         assert manage(f, "collect", collect).status_code == 400
         provider[field] = old
+    provider["status"] = "REVERSED"
+    assert manage(f, "collect", collect).status_code == 400
+    provider["status"] = "SETTLED"
     assert manage(f, "collect", collect).status_code == 201
     assert manage(f, "collect", collect).status_code == 409
-    assert manage(f, "fulfil", oid | {"state": "fulfilled"}).status_code == 201
+    assert manage(f, "sync", oid).json()["provider_status"] == "SETTLED"
+    if method == "mobile_money":
+        assert manage(f, "fulfil", oid | {"state": "fulfilled"}).status_code == 201
     assert len(manage(f, "review", {"section": "unsettled"}).json()["items"]) == 1
     entry = oid | {
         "method": method,
@@ -251,7 +269,82 @@ def test_provider_verification_and_statement_matching(monkeypatch, method):
     assert manage(f, "settlements", batch).json()["matched"] == 0
     assert manage(f, "review", {"section": "unsettled"}).json()["items"] == []
     assert guest(f, "track", {"ticket": order["ticket"]}).json()["bill_number"] is None
+    provider["status"] = "REVERSED" if method == "bank_transfer" else "REFUNDED"
+    key = str(uuid4())
+    assert manage(f, "sync", oid, key).json()["provider_status"] == provider["status"]
+    assert manage(f, "sync", oid, key).json()["replayed"]
+    (watch,) = manage(f, "review", {"section": "watch"}).json()["items"]
+    assert watch["provider_status"] == provider["status"]
+    provider["status"] = "SUCCESS"
+    assert manage(f, "sync", oid).json()["provider_status"] == watch["provider_status"]
+    assert manage(f, "fulfil", oid | {"state": "fulfilled"}).status_code == 409
+    assert manage(f, "reverse", oid).status_code == 409
+    (row,) = manage(f, "review", {"section": "orders"}).json()["items"]
+    sale = row["sale_id"]
+    line = sales.read(f, "lines", sale)[0]
+    assert (
+        sales.command(
+            f["owner"],
+            f["sales"],
+            "returns/record/",
+            {
+                "sale_id": sale,
+                "sale_line_id": line["id"],
+                "quantity": "2",
+                "restock": True,
+                "reason": "Goods returned",
+            },
+        ).status_code
+        == 201
+    )
+    key = str(uuid4())
+    assert manage(f, "reverse", oid, key).json()["provider_status"] == "credited"
+    assert manage(f, "reverse", oid, key).json()["replayed"]
+    assert manage(f, "reverse", oid).status_code == 409
+    assert len(sales.read(f, "payments", sale)) == 2
+    assert trial_balance(f)["MOBILE" if method == "mobile_money" else "BANK"] == (
+        50000,
+        50000,
+    )
     assert_integrity(f)
+
+
+def test_fiscal_workpaper_is_scoped_and_never_issues():
+    f = setup()
+    order = open_store(f)
+    oid = guest(f, "order", order).json()["id"]
+    sale = manage(f, "fulfil", {"order_id": oid, "state": "accepted"}).json()["sale_id"]
+
+    def send(client, body):
+        return auth.write(
+            client["owner"],
+            endpoint(client["org"]) + "shop/fiscal-preview/",
+            {"sale_id": sale, **body},
+        )
+
+    assert send(setup(), {}).status_code == 403
+    assert "seller_tin" in send(f, {}).json()["review"]
+    tax = {"line": 1, "category": "Reviewed", "included_vat": "100"}
+    data = {
+        "seller_tin": "test",
+        "seller_vrn": "test",
+        "seller_name": "example",
+        "buyer_required": False,
+        "taxes": [tax],
+    }
+    draft = send(f, data).json()
+    assert draft["review"] == [] and not draft["can_submit"]
+    assert Decimal(draft["exclusive"]) == 49900 and "seller_tin" not in draft
+    assert send(f, data | {"taxes": [tax, tax]}).status_code == 400
+    assert (
+        send(f, data | {"taxes": [tax | {"included_vat": "50001"}]}).status_code == 400
+    )
+    assert "buyer_tin" in send(f, data | {"buyer_required": True}).json()["review"]
+    assert (
+        manage(f, "fiscal", {"order_id": oid, "reference": "EXAMPLE"}).status_code
+        == 201
+    )
+    assert "already_referenced" in send(f, data).json()["review"]
 
 
 def test_reprice_rejects_stale_acceptance_and_allows_decline():
@@ -366,6 +459,17 @@ def test_mobile_shop_recovers_order_after_lost_response():
                 },
             )
             url = host + "/store/" + slug + "/?campaign=SHOP"
+            call("/url", {"url": url + "&lang=sw"})
+            wait("document.querySelector('#products button')")
+            js("get('compare').click()")
+            assert js(
+                "return get('comparison').textContent.includes('Bei ya chini') && document.documentElement.lang==='sw'"
+            )
+            js("document.querySelector('#products button').click()")
+            assert js(
+                "return get('cart-total').textContent.includes('Jumla') && document.documentElement.scrollWidth===375"
+            )
+            js("document.querySelector('#items button').click()")
             call("/url", {"url": url})
             wait("document.querySelector('#products button')")
             assert js(
@@ -403,6 +507,20 @@ def test_mobile_shop_recovers_order_after_lost_response():
             save("Order accepted")
             call("/url", {"url": url})
             wait("get('progress').textContent.includes('Sale accepted')")
+            call("/url", {"url": host + "/?lang=sw"})
+            wait(
+                "!get('workspace').hidden && get('grid').textContent.includes('Fragrance')"
+            )
+            js("document.querySelector('[data-view=insights]').click()")
+            wait("document.querySelectorAll('#evidence details').length===9")
+            assert js("return get('evidence').textContent.includes('Malalamiko')")
+            js(
+                "document.querySelector('[data-view=lookup]').click();get('lookup').query.value='tafuta Fragrance';get('lookup').requestSubmit()"
+            )
+            wait("document.querySelector('#matches button')")
+            js("document.querySelector('#matches button').click()")
+            wait("get('retail').open && !get('task-form').hidden")
+            assert js("return !get('cart').childElementCount")
             (campaign,) = manage(f, "review", {"section": "campaigns"}).json()["items"]
             assert campaign["orders"] == campaign["views"] == campaign["carts"] == 1
         finally:

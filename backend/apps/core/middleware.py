@@ -29,6 +29,10 @@ class RequestContextMiddleware:
             )
 
             response["X-Request-ID"] = request_id
+            response["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+            if request.path.startswith("/api/"):
+                response["Cache-Control"] = "no-store"
+                response["Cross-Origin-Resource-Policy"] = "same-origin"
 
             logger.info(
                 "http.request.completed",

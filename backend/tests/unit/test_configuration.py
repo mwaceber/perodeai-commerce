@@ -64,3 +64,25 @@ def test_default_api_permissions():
         "rest_framework.permissions.IsAuthenticated"
         in settings.REST_FRAMEWORK["DEFAULT_PERMISSION_CLASSES"]
     )
+
+
+def test_live_collection_configuration_fails_closed(monkeypatch):
+    from uuid import uuid4
+
+    from django.core.exceptions import ImproperlyConfigured
+
+    from config.settings.integrations import validate_collections
+
+    monkeypatch.setenv("CLICKPESA_ENABLED", "1")
+    monkeypatch.setenv("CLICKPESA_ORGANIZATION", str(uuid4()))
+    monkeypatch.setenv("CLICKPESA_CLIENT_ID", "test")
+    monkeypatch.delenv("CLICKPESA_API_KEY", raising=False)
+    with pytest.raises(ImproperlyConfigured):
+        validate_collections()
+    monkeypatch.setenv("CLICKPESA_API_KEY", uuid4().hex)
+    validate_collections()
+    monkeypatch.setenv("CLICKPESA_CLIENT_ID", "test\ninvalid")
+    with pytest.raises(ImproperlyConfigured):
+        validate_collections()
+    monkeypatch.setenv("CLICKPESA_ENABLED", "0")
+    validate_collections()

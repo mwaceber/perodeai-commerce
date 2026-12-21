@@ -89,16 +89,24 @@ def evidence(org, action, order, body):
     rows = call("GET", "payments/" + reference, headers)
     if not isinstance(rows, list):
         raise CommercialUnavailable()
+    # A refund or reversal takes precedence over an earlier success.
+    # Never choose a convenient match from conflicting authoritative rows.
     successes = [
-        row for row in rows if isinstance(row, dict) and row.get("status") == "SUCCESS"
+        row
+        for row in rows
+        if isinstance(row, dict)
+        and row.get("status") in ("SUCCESS", "SETTLED", "REVERSED", "REFUNDED")
     ]
     if len(successes) != 1:
         raise ValidationError("No unique successful payment.")
     row = successes[0]
+    if action != "sync" and row["status"] not in ("SUCCESS", "SETTLED"):
+        raise ValidationError("Provider returned the funds.")
     if (
         row.get("orderReference") != reference
         or row.get("clientId") != client
-        or row.get("paymentReference") != body["payment"]
+        or row.get("paymentReference")
+        != (order["payment"] if action == "sync" else body["payment"])
         or row.get("collectedCurrency") != "TZS"
         or row.get("collectedAmount") != amount
     ):
@@ -107,6 +115,6 @@ def evidence(org, action, order, body):
         "reference": reference,
         "amount": str(amount),
         "payment": row["paymentReference"],
-        "status": "SUCCESS",
+        "status": row["status"] if action == "sync" else "SUCCESS",
         "currency": "TZS",
     }

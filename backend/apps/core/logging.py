@@ -33,6 +33,10 @@ class JsonFormatter(logging.Formatter):
             "duration_ms",
             "error_type",
             "http_method",
+            "insufficient_products",
+            "inconsistent_funnels",
+            "limited_sections",
+            "gap_days",
         ):
             if hasattr(record, field):
                 payload[field] = getattr(record, field)

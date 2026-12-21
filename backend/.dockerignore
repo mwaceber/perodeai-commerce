@@ -10,6 +10,7 @@
 !apps/portal/public/app.js
 !apps/portal/public/retail.js
 !apps/portal/public/shop.html
+!apps/portal/public/language.js
 !apps/portal/public/shop.js
 !apps/portal/public/operations.js
 !apps/portal/public/payables.js

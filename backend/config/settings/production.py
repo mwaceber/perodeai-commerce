@@ -4,6 +4,7 @@ from .base import *  # noqa: F403
 from .base import ALLOWED_HOSTS as configured_hosts
 from .base import SECRET_KEY as configured_secret
 from .database import database_config
+from .integrations import validate_collections
 from .mail import mail_config
 
 DEBUG = False
@@ -33,3 +34,10 @@ CSRF_COOKIE_DOMAIN = None
 SESSION_COOKIE_PATH = "/"
 CSRF_COOKIE_PATH = "/"
 globals().update(mail_config(production=True))
+
+validate_collections()
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
+CSRF_COOKIE_HTTPONLY = True
+SESSION_COOKIE_HTTPONLY = True
+DATA_UPLOAD_MAX_MEMORY_SIZE = 512 * 1024

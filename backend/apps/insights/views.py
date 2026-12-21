@@ -1,3 +1,4 @@
+import logging
 import re
 from decimal import Decimal
 from uuid import UUID
@@ -16,7 +17,7 @@ from apps.accounts.views import NoStoreAPIView
 from apps.integrity.transactions import execute_command, strict_validate
 from apps.tenancy.onboarding import actor_arguments, encode_payload, json_call
 
-from .metrics import analyze, sentiment
+from .metrics import analyze, sentiment, topic
 
 
 def context(request, org):
@@ -82,6 +83,7 @@ class Events(NoStoreAPIView):
             # Retain a category and a key-scoped retry fingerprint, never raw text.
             review = data.pop("text")
             scores = sentiment([review])
+            data["topic"] = topic(review)
             data["sentiment"] = next(
                 label
                 for label in ("positive", "negative", "uncertain")
@@ -94,7 +96,7 @@ class Events(NoStoreAPIView):
             domain="insights",
             action=data["kind"],
             request_id=request_uuid(request),
-            statement="SELECT analytics.record_event(%s,%s,%s,%s,%s,%s::jsonb)::text",
+            statement="SELECT analytics.record_feedback(%s,%s,%s,%s,%s,%s::jsonb)::text",
             parameters=[*context(request, organization_id), key, encode_payload(data)],
         )
         return Response(result, status=200 if result["replayed"] else 201)
@@ -104,11 +106,11 @@ class Overview(NoStoreAPIView):
     @extend_schema(tags=["Insights"], responses=OpenApiTypes.OBJECT)
     def get(self, request, organization_id):
         features = json_call(
-            "SELECT analytics.features(%s,%s,%s,%s)::text",
+            "SELECT analytics.qualified_features(%s,%s,%s,%s)::text",
             context(request, organization_id),
         )
         limited = []
-        for name in ("customers", "stock", "channels"):
+        for name in ("customers", "stock", "channels", "journeys"):
             if len(features[name]) > 500:
                 limited.append(name)
                 features[name] = features[name][:500]
@@ -122,21 +124,37 @@ class Overview(NoStoreAPIView):
         )
         result["checkout_history"] = features["days"][-7:]
         result.update({k: features[k] for k in ("currency", "date", "today")})
+        # Emit only aggregate quality flags. No customer IDs, text or monetary values.
+        logging.getLogger("perodeai.insights").info(
+            "insights.coverage",
+            extra={
+                "insufficient_products": sum(
+                    not item["count"] for item in result["qualification"]["checks"]
+                ),
+                "inconsistent_funnels": result["quality"]["inconsistent_funnels"],
+                "limited_sections": len(limited),
+                "gap_days": result["quality"]["gap_days_assumed_zero"],
+            },
+        )
         return Response(result)
 
 
 class ProductQuerySerializer(serializers.Serializer):
     query = serializers.CharField(min_length=2, max_length=100)
+    previous = serializers.CharField(max_length=100, required=False)
     language = serializers.ChoiceField(choices=["en", "sw"], default="en")
 
 
 class AssistantResultSerializer(serializers.Serializer):
     answer = serializers.CharField()
     products = serializers.ListField(child=serializers.DictField())
+    context = serializers.CharField()
+    recommendation = serializers.CharField(allow_null=True)
+    checkout_requires_confirmation = serializers.BooleanField()
 
 
 class Assistant(NoStoreAPIView):
-    """Read-only bilingual lookup. No generated SQL, instructions or checkout actions."""
+    """Retrieve current tenant offers and hand off to separate confirmed checkout."""
 
     parser_classes = [JSONParser]
 
@@ -147,10 +165,22 @@ class Assistant(NoStoreAPIView):
     )
     def post(self, request, organization_id):
         data = strict_validate(ProductQuerySerializer, request.data)
+        # The client carries only the last search phrase. Always retrieve prices
+        # again under the current tenant. Never accept prior product facts.
+        follow = data["query"].casefold().strip(" ?") in (
+            "cheapest",
+            "compare",
+            "in stock",
+            "available",
+            "nafuu",
+            "linganisha",
+            "zilizopo",
+            "bei rahisi",
+        )
         phrase = re.sub(
             r"^(?:bei ya|tafuta|ninahitaji|mnayo|price of|find|show me|do you have)\s+",
             "",
-            data["query"],
+            data.get("previous", data["query"]) if follow else data["query"],
             flags=re.I,
         ).rstrip(" ?")
         if len(phrase) < 2:
@@ -179,4 +209,25 @@ class Assistant(NoStoreAPIView):
                 + "\n"
                 + "\n".join(rows)
             )
-        return Response({"answer": answer, "products": matches})
+        available = [
+            m
+            for m in matches
+            if Decimal(m["available"]) > 0 and Decimal(m["price"]) > 0
+        ]
+        pick = None
+        if available and len({m["unit_code"] for m in available}) == 1:
+            pick = min(available, key=lambda m: Decimal(m["price"]))["sku"]
+            answer += (
+                "\nBei ya chini kati ya bidhaa zilizopo hapa · "
+                if sw
+                else "\nLowest price among these available matches · "
+            ) + pick
+        return Response(
+            {
+                "answer": answer,
+                "products": matches,
+                "context": phrase,
+                "recommendation": pick,
+                "checkout_requires_confirmation": True,
+            }
+        )

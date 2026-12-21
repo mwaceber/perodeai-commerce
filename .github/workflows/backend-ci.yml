@@ -64,6 +64,13 @@ jobs:
         working-directory: backend
         run: uv run --locked ruff format --check .
 
+      - name: Check browser scripts and container asset inventory
+        run: |
+          for asset in backend/apps/portal/public/*.js; do
+            node --check "$asset"
+            grep -Fxq "!${asset#backend/}" backend/.dockerignore
+          done
+
       - name: Build and check the production application image
         run: |
           docker build --tag perodeai-backend:ci backend
@@ -80,7 +87,7 @@ jobs:
             -e EMAIL_HOST=smtp.invalid -e EMAIL_HOST_USER=smoke -e EMAIL_HOST_PASSWORD \
             -e DEFAULT_FROM_EMAIL=smoke@example.invalid \
             perodeai-backend:ci sh -ec \
-            'test "$(id -u)" -ne 0 && gunicorn --check-config config.wsgi:application'
+            'test "$(id -u)" -ne 0 && test -s apps/portal/public/language.js && test -s apps/portal/public/shop.html && gunicorn --check-config config.wsgi:application'
 
       - name: Generate masked credentials for the disposable database
         run: |

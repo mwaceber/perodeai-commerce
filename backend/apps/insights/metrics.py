@@ -178,6 +178,9 @@ NEGATIVE = {
     "imeharibika",
     "ghali",
 }
+NEGATIVE.update(
+    "damaged expensive torn cracked umechelewa imechelewa mbovu imevunjika kuchelewa rude".split()
+)
 NEGATION = {"not", "never", "no", "isn't", "wasn't", "si", "sio", "siyo", "hakuna"}
 
 
@@ -199,6 +202,8 @@ def sentiment(reviews):
 
 
 def analyze(features):
+    from .qualification import qualify
+
     with localcontext() as context:
         context.prec = 48
         quality = {"inconsistent_funnels": 0}
@@ -222,8 +227,8 @@ def analyze(features):
                 "Review stock by product against sales over the last seven days. "
                 "Check for stockouts before assuming that pace will continue."
             )
-        return {
-            "version": "descriptive-v1",
+        report = {
+            "version": "descriptive-v2",
             "quality": quality,
             "demand": demand,
             "customers": list(customer_segments(features["customers"])),
@@ -238,3 +243,24 @@ def analyze(features):
             },
             "recommendation": recommendation,
         }
+
+        return qualify(features, report)
+
+
+def topic(review):
+    words = set(re.findall("[a-z]+", review.casefold()))
+    for category, keywords in (
+        (
+            "delivery",
+            "delivery shipping courier late kuchelewa usafirishaji usafiri umechelewa imechelewa",
+        ),
+        ("price", "expensive price cost ghali bei gharama"),
+        (
+            "quality",
+            "broken damaged quality torn cracked imeharibika ubora mbovu imevunjika",
+        ),
+        ("service", "service support staff huduma wafanyakazi msaada"),
+    ):
+        if words.intersection(keywords.split()):
+            return category
+    return "other"

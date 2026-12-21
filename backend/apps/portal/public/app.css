@@ -171,3 +171,9 @@ fieldset { margin: 0; border: 0; padding: 0 }
 @media (max-width:760px) { #shelves { grid-template-columns:minmax(0,1fr) } }
 .op-group textarea { width:100%; font:inherit; padding:.65rem; border:1px solid currentColor; border-radius:.5rem; resize:vertical }
 .op-group a { overflow-wrap:anywhere; color:inherit; text-decoration:underline }
+#switch-language { order:1; color:var(--pine); font-weight:650; padding:.6rem }
+#compare,#matches:not(:empty),#comparison:not(:empty) { margin-block:.8rem }
+#comparison { color:var(--pine); font-weight:620 }
+#evidence details { padding:.8rem 0; border-block-start:1px solid var(--line); min-width:0 }
+#evidence summary { cursor:pointer; font-weight:680; color:var(--pine) }
+#evidence details p { margin:.65rem 0; font-size:.93rem }

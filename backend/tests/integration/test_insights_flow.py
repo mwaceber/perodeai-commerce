@@ -100,12 +100,23 @@ def test_onboarding_through_mobile_sale_ledger_and_recommendation():
     assert web["views"] == web["carts"] == web["orders"] == 1
     assert Decimal(web["revenue"]) == amount and Decimal(web["roas"]) == amount / 2500
     assert report["sentiment"]["positive"] == 1
+    assert report["sentiment"]["topics"][0]["topic"] == "service"
+    assert report["stock"][0]["lead_observations"] == 1
+    assert len(report["qualification"]["checks"]) == 9
     assert report["demand"]["status"] == "insufficient_recent_sales"
     assert report["demand"]["units_next_7d"] is None
     assert "week" in report["recommendation"].lower()
 
     reply = write(owner, insights + "assistant/", query).json()
     (match,) = reply["products"]
+    comparison = write(
+        owner,
+        insights + "assistant/",
+        {"query": "nafuu", "language": "sw", "previous": reply["context"]},
+    ).json()
+    assert comparison["recommendation"] == match["sku"]
+    assert comparison["checkout_requires_confirmation"]
+    assert len(sales.read(f, "payments", sale)) == 1
     assert reply["answer"] and match["variant_id"] == f["variant"]
     assert Decimal(match["available"]) == 8 and match["currency"] == "TZS"
     assert Decimal(match["price"]) == Decimal("25000.125")

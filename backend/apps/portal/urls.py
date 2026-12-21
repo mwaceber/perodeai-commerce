@@ -22,6 +22,7 @@ def asset(request, filename, shop=None):
 
 urlpatterns = [
     path("store/<slug:shop>/", asset, {"filename": "shop.html"}),
+    path("workspace/language.js", asset, {"filename": "language.js"}),
     path("workspace/shop.js", asset, {"filename": "shop.js"}),
     path("", asset, {"filename": "index.html"}, name="workspace"),
     path("workspace/app.css", asset, {"filename": "app.css"}),
