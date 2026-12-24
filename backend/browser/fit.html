@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PerodeAI · Fit rehearsal</title>
+  <link rel="stylesheet" href="/workspace/app.css">
+  <script defer src="fit.js"></script>
+</head>
+<body>
+<main id="trial">
+  <p class="label" id="fixture"></p>
+  <h1>Hill Store · Trail 1</h1>
+  <p id="market"></p>
+  <section id="reviewer" hidden>
+    <button id="refresh"></button>
+    <p id="updates" role="status"></p>
+    <div id="cases"></div>
+  </section>
+  <section id="product" hidden>
+    <button id="open"></button>
+    <dialog id="panel" aria-labelledby="title">
+      <h2 id="title">Trail 1</h2>
+      <form id="ask">
+        <label><span id="subject-label"></span><select id="subject"></select></label>
+        <label><span id="length-label"></span><input type="number" min="0.01" step="0.01" max="9999" id="length"></label>
+        <label><span id="unit-label"></span><select id="unit"></select></label>
+        <label class="check"><input id="width" type="checkbox"><span id="width-label"></span></label>
+        <button id="submit"></button>
+      </form>
+      <p role="status" id="status"></p>
+      <div id="answer"></div>
+      <button type="button" class="quiet" hidden id="check"></button>
+      <form id="transfer" hidden>
+        <label class="check"><input id="consent" type="checkbox" required><span id="permission"></span></label>
+        <button id="send"></button>
+      </form>
+      <p id="support"></p>
+      <button type="button" class="quiet" id="close"></button>
+    </dialog>
+  </section>
+</main>
+</body>
+</html>

@@ -39,6 +39,7 @@ MIDDLEWARE = [
     "apps.core.middleware.RequestContextMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
+    "apps.accounts.middleware.SessionIdleMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -98,7 +99,10 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.SessionAuthentication",
     ],
-    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticated",
+        "apps.accounts.permissions.RecentFactor",
+    ],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_SCHEMA_CLASS": ("drf_spectacular.openapi.AutoSchema"),
     "DEFAULT_VERSIONING_CLASS": ("rest_framework.versioning.NamespaceVersioning"),
@@ -182,3 +186,10 @@ CSRF_COOKIE_DOMAIN = None
 CSRF_FAILURE_VIEW = "apps.core.exceptions.csrf_failure"
 
 AUTH_SESSION_LIFETIME_SECONDS = 12 * 60 * 60
+AUTH_SESSION_IDLE_SECONDS = 30 * 60
+AUTH_FACTOR_FRESH_SECONDS = 15 * 60
+
+# Synthetic development accounts can run without enrollment. A registered
+# factor is always enforced. Production requires enrollment for all staff.
+AUTH_FACTOR_REQUIRED = False
+AUTH_FACTOR_KEY = os.environ.get("DJANGO_FACTOR_KEY")

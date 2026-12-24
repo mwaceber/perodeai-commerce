@@ -216,3 +216,13 @@ The Days 001–011 audit, opt-in ledger and representative commercial workflows 
 | I | Staging, pilot and production decision | Migrate a protected representative copy, run deployment smoke tests, reconcile results and validate support procedures. Record pilot feedback, remaining risks, approvals and release evidence before production rollout. |
 
 The intended outcome is a mobile-first operating system for Tanzanian SMEs that connects commerce, customer relationships and reconciled books to understandable decisions about demand, retention, marketing, stock and pricing. A bilingual shopping assistant should help customers buy from the correct business using authorized, current information. Keep regional expansion configurable and measure usefulness and affordability in pilots.
+
+## Release work from e72f8e8
+
+The active branch adds PostgreSQL 16 rehearsal tooling, sale-date summaries
+with receipt and stock evidence, partial credit checkout, session idle expiry,
+password recovery and authenticator enrollment. Read [the current evidence
+record](../PROGRESS.md), [release register](release-gates.md), [authenticator
+rollout](runbooks/authenticator.md) and [container rehearsal](runbooks/container.md)
+before upgrading. Keep live payment and fiscal issuance off. No production
+decision has been made. The proposed Shopify pilot remains separate.

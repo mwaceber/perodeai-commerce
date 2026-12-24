@@ -1,7 +1,8 @@
 import os
 import threading
 import time
-from datetime import datetime, timedelta
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from uuid import uuid4
 from wsgiref.simple_server import make_server
@@ -9,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from django.core.wsgi import get_wsgi_application
+from django.db import connections
 from django.test import override_settings
 
 from apps.portal import billpay
@@ -39,8 +41,8 @@ def manage(f, action, data, key=None, client=None):
     )
 
 
-def setup():
-    f = sales.prepare()
+def setup(quantity=10):
+    f = sales.prepare(quantity=quantity)
     settings = manage(f, "review", {"section": "settings"}).json()
     f["base_url"] = "/api/v1/stores/" + settings["slug"] + "/"
     f["guest"] = auth.new_client()
@@ -145,6 +147,11 @@ def test_order_consent_campaign_isolation_and_fulfilment():
         }
     ]
     assert Decimal(web["cart_to_order_pct"]) == 100
+    assert web["requested"] == web["accepted"] == web["spend_records"] == 1
+    assert web["pending"] == web["cancelled"] == web["currency_conflicts"] == 0
+    assert web["consistent"] and Decimal(web["request_to_sale_pct"]) == 100
+    assert Decimal(web["original_sales"]) == 50000 and Decimal(web["credits"]) == 0
+    assert Decimal(web["contribution"]) == 24300
     assert manage(f, "fiscal", oid | {"reference": "SYNTHETIC-ONLY"}).status_code == 201
     assert (
         manage(
@@ -192,7 +199,7 @@ def test_provider_verification_and_statement_matching(monkeypatch, method):
         if path == "generate-token":
             return {"token": "Bearer " + uuid4().hex}
         if path == "billpay/" + ref:
-            return bills[0] if bills else None
+            return bills[0] if bills else billpay.MISSING_BILL
         if path == "billpay/create-order-control-number":
             bills.append(payload | {"billPayNumber": payload["billReference"]})
             return bills[0]
@@ -231,8 +238,36 @@ def test_provider_verification_and_statement_matching(monkeypatch, method):
     provider["status"] = "REVERSED"
     assert manage(f, "collect", collect).status_code == 400
     provider["status"] = "SETTLED"
-    assert manage(f, "collect", collect).status_code == 201
+    # Force both requests past authorization and the unpaid-order preflight
+    # before either sees provider evidence. Neither may hold a tenant lock.
+    both_verified = threading.Barrier(2, timeout=10)
+
+    def simultaneous(*args, **kwargs):
+        response = fake(*args, **kwargs)
+        if args[1] == "payments/" + ref:
+            both_verified.wait()
+        return response
+
+    first = str(uuid4())
+    replay = method == "mobile_money"
+    second = first if replay else str(uuid4())
+    with monkeypatch.context() as scoped:
+        scoped.setattr(billpay, "call", simultaneous)
+        results = compete(
+            f["owner"],
+            [
+                lambda c: manage(f, "collect", collect, first, c),
+                lambda c: manage(f, "collect", collect, second, c),
+            ],
+        )
+    assert sorted(results) == ([200, 201] if replay else [201, 409])
+    winner = (first, second)[results.index(201)]
+    assert manage(f, "collect", collect, winner).json()["replayed"]
     assert manage(f, "collect", collect).status_code == 409
+    (paid,) = manage(f, "review", {"section": "orders"}).json()["items"]
+    assert len(sales.read(f, "payments", paid["sale_id"])) == 1
+    account = "MOBILE" if method == "mobile_money" else "BANK"
+    assert trial_balance(f)[account] == (50000, 0)
     assert manage(f, "sync", oid).json()["provider_status"] == "SETTLED"
     if method == "mobile_money":
         assert manage(f, "fulfil", oid | {"state": "fulfilled"}).status_code == 201
@@ -246,6 +281,20 @@ def test_provider_verification_and_statement_matching(monkeypatch, method):
         "net": "49900",
         "settled_on": datetime.now(ZoneInfo("Africa/Dar_es_Salaam")).date().isoformat(),
     }
+
+    def day():
+        response = f["owner"].get(
+            f"/api/v1/organizations/{f['org']}/insights/trading-day/",
+            {"date": entry["settled_on"]},
+        )
+        assert response.status_code == 200
+        return response.json()
+
+    before = day()
+    assert before["tender_on_date"]["provider_confirmed_orders"] == 1
+    assert before["tender_on_date"]["unmatched_store_payments"] == 1
+    assert before["statements_on_date"]["matches"] == 0
+    assert before["payment_exceptions"][0]["unmatched"]
     future = (
         datetime.now(ZoneInfo("Africa/Dar_es_Salaam")).date() + timedelta(days=1)
     ).isoformat()
@@ -269,14 +318,68 @@ def test_provider_verification_and_statement_matching(monkeypatch, method):
     assert manage(f, "settlements", batch).json()["matched"] == 0
     assert manage(f, "review", {"section": "unsettled"}).json()["items"] == []
     assert guest(f, "track", {"ticket": order["ticket"]}).json()["bill_number"] is None
-    provider["status"] = "REVERSED" if method == "bank_transfer" else "REFUNDED"
+    confirmed = day()
+    assert confirmed["payment_exceptions"] == []
+    assert confirmed["statements_on_date"]["matches"] == 1
+    assert Decimal(confirmed["statements_on_date"]["net"]) == 49900
+    assert Decimal(confirmed["statements_on_date"]["fees"]) == 100
+    # A stale provider read can finish after a newer reversal. Hold only
+    # the old response, then verify the state returned to both operators.
+    waiting = threading.Event()
+    release = threading.Event()
+    delayed_client = sales.concurrent_clients(f["owner"])[0]
+    provider["status"] = "SUCCESS"
+
+    def delayed(*args, **kwargs):
+        response = fake(*args, **kwargs)
+        if args[1] == "payments/" + ref and response[0]["status"] == "SUCCESS":
+            response = [dict(response[0])]
+            waiting.set()
+            assert release.wait(timeout=10)
+        return response
+
+    def old_read():
+        try:
+            return manage(f, "sync", oid, client=delayed_client)
+        finally:
+            connections.close_all()
+
     key = str(uuid4())
-    assert manage(f, "sync", oid, key).json()["provider_status"] == provider["status"]
+    with monkeypatch.context() as scoped, ThreadPoolExecutor(max_workers=1) as pool:
+        scoped.setattr(billpay, "call", delayed)
+        pending = pool.submit(old_read)
+        try:
+            assert waiting.wait(timeout=10)
+            provider["status"] = "REVERSED" if method == "bank_transfer" else "REFUNDED"
+            terminal = manage(f, "sync", oid, key)
+            assert terminal.status_code == 201
+            assert terminal.json()["provider_status"] == provider["status"]
+        finally:
+            release.set()
+        late = pending.result(timeout=10)
+        assert late.status_code == 201
+        assert late.json()["provider_status"] == provider["status"]
     assert manage(f, "sync", oid, key).json()["replayed"]
     (watch,) = manage(f, "review", {"section": "watch"}).json()["items"]
     assert watch["provider_status"] == provider["status"]
+    reversed_day = day()
+    assert reversed_day["statements_on_date"]["returned"] == 1
+    assert reversed_day["tender_on_date"]["provider_confirmed_orders"] == 0
+    assert reversed_day["payment_exceptions"][0]["returned"]
+    assert not reversed_day["payment_exceptions"][0]["unmatched"]
     provider["status"] = "SUCCESS"
     assert manage(f, "sync", oid).json()["provider_status"] == watch["provider_status"]
+    for action, data in [("track", {"ticket": order["ticket"]}), ("order", order)]:
+        public = guest(f, action, data).json()
+        assert public["payment_returned"] is True
+        assert public["bill_number"] is None and public["due"] is None
+        assert not {
+            "phone",
+            "buyer",
+            "provider_status",
+            "payment",
+            "reference",
+        }.intersection(public)
     assert manage(f, "fulfil", oid | {"state": "fulfilled"}).status_code == 409
     assert manage(f, "reverse", oid).status_code == 409
     (row,) = manage(f, "review", {"section": "orders"}).json()["items"]
@@ -298,6 +401,11 @@ def test_provider_verification_and_statement_matching(monkeypatch, method):
         == 201
     )
     key = str(uuid4())
+
+    def credit(client):
+        return manage(f, "reverse", oid, key, client)
+
+    assert sorted(compete(f["owner"], [credit, credit])) == [200, 201]
     assert manage(f, "reverse", oid, key).json()["provider_status"] == "credited"
     assert manage(f, "reverse", oid, key).json()["replayed"]
     assert manage(f, "reverse", oid).status_code == 409
@@ -462,6 +570,7 @@ def test_mobile_shop_recovers_order_after_lost_response():
             call("/url", {"url": url + "&lang=sw"})
             wait("document.querySelector('#products button')")
             js("get('compare').click()")
+            wait("document.querySelector('#comparison a')")
             assert js(
                 "return get('comparison').textContent.includes('Bei ya chini') && document.documentElement.lang==='sw'"
             )
@@ -558,3 +667,103 @@ def test_paused_campaign_and_no_consent_exclude_attribution():
     (campaign,) = manage(f, "review", {"section": "campaigns"}).json()["items"]
     assert campaign["orders"] == campaign["views"] == campaign["carts"] == 0
     assert_integrity(f)
+
+
+def test_campaign_journeys_replay_late_gaps_and_automated_traffic():
+    f = setup()
+    open_store(f)
+    campaign = {
+        "code": "AUGUST",
+        "title": "Synthetic August",
+        "active": True,
+        "revision": 0,
+    }
+    assert manage(f, "campaign", campaign).status_code == 201
+    base = {"kind": "view", "consent": True, "campaign": "AUGUST"}
+    for agent in ("Googlebot/2.1", "ExampleCrawler", "curl/8.0", "Bingbot/2.0"):
+        response = auth.write(
+            f["guest"],
+            f["base_url"] + "event/",
+            base | {"visitor": str(uuid4())},
+            HTTP_USER_AGENT=agent,
+        )
+        assert response.status_code == 200 and response.json() == {"recorded": False}
+    for steps in [
+        ("view", "view", "cart", "cart"),
+        ("cart", "view"),
+        ("cart",),
+        ("view",),
+    ]:
+        event = base | {"visitor": str(uuid4())}
+        for step in steps:
+            assert guest(f, "event", event | {"kind": step}).json() == {
+                "recorded": True
+            }
+    url = f"/api/v1/organizations/{f['org']}/insights/journeys/"
+    for days in (7, 30, 90, 365):
+        result = auth.write(f["owner"], url, {"days": days})
+        assert result.status_code == 200
+        data = result.json()
+        assert data["campaigns"] == [
+            dict(
+                campaign="AUGUST",
+                visits=4,
+                views=3,
+                carts=3,
+                progressed=1,
+                reversed=1,
+                missing_view=1,
+                view_only=1,
+                progress_pct="33.3333",
+            )
+        ]
+        assert not data["limited"]
+        assert (
+            date.fromisoformat(data["through_date"])
+            - date.fromisoformat(data["from_date"])
+        ).days == days - 1
+    for invalid in ({"days": 8}, {"days": 7, "visitor": str(uuid4())}, {}):
+        assert auth.write(f["owner"], url, invalid).status_code == 400
+    other = setup()
+    assert auth.write(other["owner"], url, {"days": 7}).status_code == 403
+    assert (
+        auth.write(
+            other["owner"],
+            f"/api/v1/organizations/{other['org']}/insights/journeys/",
+            {"days": 7},
+        ).json()["campaigns"]
+        == []
+    )
+
+
+def test_public_budget_scope_live_price_publication_and_stock():
+    f = setup(1)
+    open_store(f)
+    other = setup(1)
+    open_store(other)
+
+    def offers(shop, term):
+        response = guest(shop, "catalog", {"search": term})
+        assert response.status_code == 200
+        return response.json()
+
+    query = "Fragrance chini ya TZS 30,000"
+    (item,) = offers(f, query)["items"]
+    assert item["id"] == f["variant"]
+    assert offers(other, query)["items"][0]["id"] == other["variant"]
+    assert offers(f, "Fragrance below TZS 25,000")["items"] == []
+    mismatch = offers(f, "under USD 99999")
+    assert mismatch["currency_mismatch"] and not mismatch["items"]
+    assert offers(f, "under TZS 25,000.01")["items"] == [item]
+    assert offers(f, "Fragrance under TZS 3,00,00")["items"] == []
+    assert sales.read(f, "transactions") == []
+    sale = sales.confirmed_sale(f, 1)
+    assert sales.complete(f, sale).status_code == 201
+    assert not offers(f, query)["items"]
+    assert (
+        manage(
+            other, "publish", other["publish"] | {"revision": 1, "published": False}
+        ).status_code
+        == 201
+    )
+    assert guest(other, "catalog", {"search": query}).status_code == 403

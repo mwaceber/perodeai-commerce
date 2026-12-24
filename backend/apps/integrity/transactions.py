@@ -28,6 +28,7 @@ RETRYABLE_STATES = frozenset(
 )
 
 MAX_ATTEMPTS = 3
+COMMAND_BUDGET_SECONDS = 15
 
 
 class CommercialUnavailable(APIException):
@@ -136,8 +137,13 @@ def execute_command(
             "Commercial commands require an outermost transaction boundary."
         )
 
+    # One execution budget across attempts. Commit and transport failures
+    # still require outcome recovery, never a fresh command key.
+    deadline = time.monotonic() + COMMAND_BUDGET_SECONDS
     for attempt in range(1, MAX_ATTEMPTS + 1):
         started = time.monotonic()
+        if started >= deadline:
+            raise CommercialUnavailable()
 
         try:
             with transaction.atomic(
@@ -154,7 +160,16 @@ def execute_command(
 
                     cursor.execute("SET LOCAL lock_timeout = '2s'")
 
-                    cursor.execute("SET LOCAL statement_timeout = '15s'")
+                    remaining_ms = int((deadline - time.monotonic()) * 1000)
+                    # A zero PostgreSQL timeout means unlimited.
+                    if remaining_ms <= 0:
+                        raise CommercialUnavailable()
+                    cursor.execute(
+                        "SELECT pg_catalog.set_config('statement_timeout', %s, true)",
+                        [f"{remaining_ms}ms"],
+                    )
+                    if time.monotonic() >= deadline:
+                        raise CommercialUnavailable()
 
                     cursor.execute(
                         statement,
@@ -190,7 +205,10 @@ def execute_command(
                     0.05 * (2 ** (attempt - 1)),
                 )
 
-                time.sleep(random.uniform(delay / 2, delay))
+                pause = random.uniform(delay / 2, delay)
+                if time.monotonic() + pause >= deadline:
+                    raise CommercialUnavailable() from exc
+                time.sleep(pause)
 
                 continue
 

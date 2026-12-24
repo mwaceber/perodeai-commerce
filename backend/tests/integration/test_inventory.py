@@ -784,6 +784,7 @@ def test_positive_adjustment_cannot_restock_archived_merchandise(resource):
         },
     )
     assert response.status_code == 400
+    assert receipt(f, 1, 1000).status_code == 400
     assert owner.get(f["base"] + "valuation/").json() == []
 
 

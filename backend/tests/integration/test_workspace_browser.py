@@ -2,6 +2,8 @@
 
 import json
 import os
+import re
+import selectors
 import subprocess
 import threading
 import time
@@ -39,22 +41,57 @@ class QuietHandler(WSGIRequestHandler):
         pass
 
 
+def driver_port(driver, timeout=10):
+    # Read startup bytes without blocking forever on a missing newline.
+    deadline = time.monotonic() + timeout
+    banner = b""
+    with selectors.DefaultSelector() as selector:
+        selector.register(driver.stdout, selectors.EVENT_READ)
+        while len(banner) < 16384:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not selector.select(remaining):
+                break
+            block = os.read(driver.stdout.fileno(), 4096)
+            if not block:
+                break
+            banner += block
+            match = re.search(rb"started successfully on port ([0-9]+)[.\r\n]", banner)
+            if match and driver.poll() is None:
+                return int(match[1])
+    return None
+
+
+@contextmanager
+def running_driver():
+    # Only restart the disposable launcher before a browser session exists.
+    # Never retry a failed application assertion or a submitted command.
+    failures = []
+    for _ in range(3):
+        with subprocess.Popen(
+            [os.environ["TEST_CHROMEDRIVER"], "--port=0"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        ) as driver:
+            try:
+                port = driver_port(driver)
+                if port is not None:
+                    yield port
+                    return
+                failures.append(driver.poll())
+            finally:
+                if driver.poll() is None:
+                    driver.terminate()
+                    try:
+                        driver.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        driver.kill()
+                        driver.wait(timeout=5)
+    pytest.fail(f"ChromeDriver did not start. Exit codes (None for timeout) {failures}")
+
+
 @contextmanager
 def browser():
-    # No external package or shared profile. Let ChromeDriver select a free port.
-    driver = subprocess.Popen(
-        [os.environ["TEST_CHROMEDRIVER"], "--port=0"],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        text=True,
-    )
-    try:
-        for line in driver.stdout:
-            if "started successfully on port" in line:
-                port = int(line.split()[-1].rstrip("."))
-                break
-        else:
-            pytest.fail("ChromeDriver did not start")
+    with running_driver() as port:
         opener = build_opener(ProxyHandler({}))
 
         def call(path, data=None, method=None):
@@ -94,9 +131,6 @@ def browser():
             yield lambda path, data: call(prefix + path, data)
         finally:
             call(prefix, method="DELETE")
-    finally:
-        driver.terminate()
-        driver.wait(timeout=5)
 
 
 @override_settings(
@@ -201,6 +235,19 @@ def test_owner_workspace_switches_without_retaining_previous_business():
             wait_for(
                 "document.getElementById('grid').textContent.includes('Fragrance')"
             )
+            js("document.getElementById('explain-profit').click()")
+            wait_for("document.querySelector('#day-review details')")
+            js("document.querySelector('#day-review summary').click()")
+            assert js(
+                "return document.querySelector('#day-review details').textContent.includes('S-000000000001')"
+            )
+            assert js(
+                "return document.querySelector('#day-review dd').textContent.includes('50,000')"
+            )
+            assert js(
+                "return document.querySelector('#day-review details').textContent.includes('-25,600')"
+            )
+            js("document.getElementById('explain-profit').click()")
             js("document.querySelector('[data-view=insights]').click()")
             wait_for(
                 "document.getElementById('evidence').textContent.includes('too little')"
@@ -583,6 +630,20 @@ def test_owner_workspace_switches_without_retaining_previous_business():
             fields(**{"op-invoice-action": "refund"})
             fields(**{"op-amount": "1234.13", "op-reason": "Defective"})
             post_operation("Refund recorded")
+            open_form("checkout")
+            fields(customer_id=customer)
+            js("""
+                document.getElementById('add-line').click();
+                document.querySelector('[name=partial]').click();
+                const amount=document.querySelector('#payments input');
+                amount.value='500';
+                amount.dispatchEvent(new Event('input'));
+                document.querySelector('[name=confirmed]').click();
+            """)
+            assert js(
+                "return document.getElementById('balance').textContent.includes('734.13')"
+            )
+            save("Still due TZS 734.13")
             select_org(org)
             wait_for(
                 "document.getElementById('grid').textContent.includes('Fragrance')"
@@ -633,6 +694,17 @@ def test_owner_workspace_switches_without_retaining_previous_business():
                 auth.extract_token(messages[1]),
             )
             wait_for(
+                "document.getElementById('access-help').textContent.includes('Administrator')"
+            )
+            assert js(
+                "return document.getElementById('access-help').textContent.includes('All branches')"
+            )
+            assert js(
+                "return !document.getElementById('access-form').elements.token.value"
+            )
+            assert not js("return document.getElementById('business').value")
+            js("document.getElementById('access-submit').click()")
+            wait_for(
                 "document.getElementById('notice').textContent.includes('Invitation accepted')"
             )
             assert js("return document.getElementById('business').value") == str(org)
@@ -641,6 +713,161 @@ def test_owner_workspace_switches_without_retaining_previous_business():
             )
             js("document.getElementById('logout').click()")
             wait_for("!document.getElementById('welcome').hidden")
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)
+
+
+def test_browser_authenticator_enrollment_and_recovery():
+    import re
+
+    import pyotp
+    from cryptography.fernet import Fernet
+    from django.utils import timezone
+
+    _, _, email = auth.create_actor()
+    with (
+        override_settings(
+            DEBUG=False,
+            AUTH_FACTOR_REQUIRED=True,
+            AUTH_FACTOR_KEY=Fernet.generate_key().decode(),
+            EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        ),
+        make_server(
+            "127.0.0.1", 0, get_wsgi_application(), handler_class=QuietHandler
+        ) as server,
+        browser() as call,
+    ):
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+
+        def js(code, *args):
+            return call("/execute/sync", {"script": code, "args": args})
+
+        def wait(expression):
+            for _ in range(100):
+                if js("return !!(" + expression + ")"):
+                    return
+                time.sleep(0.1)
+            pytest.fail("Could not complete authenticator step")
+
+        def sign_in():
+            wait("!document.getElementById('welcome').hidden")
+            js(
+                """
+                const f=document.getElementById('login');
+                f.elements.email.value=arguments[0];
+                f.elements.password.value=arguments[1];
+                f.requestSubmit();
+            """,
+                email,
+                auth.PASSWORD,
+            )
+            wait("document.getElementById('factor').open")
+            assert js("return document.getElementById('workspace').hidden")
+
+        try:
+            call("/url", {"url": f"http://127.0.0.1:{server.server_port}/?lang=sw"})
+            sign_in()
+            key = js("return document.getElementById('setup-key').textContent")
+            token = re.findall(r"(?m)^[a-f0-9]{16}$", mail.outbox[-1].body)[0]
+            js(
+                """
+                const f=document.getElementById('factor-form');
+                f.elements.email_code.value=arguments[0];
+                f.elements.code.value=arguments[1];
+                f.requestSubmit();
+            """,
+                token,
+                pyotp.TOTP(key).now(),
+            )
+            wait("document.querySelectorAll('#factor-codes li').length===10")
+            recovery = js(
+                "return document.querySelector('#factor-codes li').textContent"
+            )
+            js("document.getElementById('factor-done').click()")
+            wait("!document.getElementById('onboard').hidden")
+            js(
+                """
+                const form=document.getElementById("onboard");
+                form.elements.display_name.value="Synthetic Mbeya";
+                form.elements.slug.value=arguments[0];
+                form.elements.branch_name.value="Main shop";
+                form.elements.branch_name.dispatchEvent(new Event("input",{bubbles:true}));
+                document.getElementById("shop-confirm").click();
+                const real=window.fetch;
+                window.requestsSent=0;
+                window.fetch=async (...args)=>{
+                    const response=await real(...args);
+                    if(String(args[0]).endsWith("/organizations/onboard/")){
+                        window.requestsSent++;
+                        if(response.status===201) throw new TypeError("Interrupted registration");
+                    }
+                    return response;
+                };
+                form.requestSubmit();
+            """,
+                "mbeya-" + uuid4().hex,
+            )
+            wait(
+                "window.requestsSent===1 && !document.querySelector('#onboard button').disabled"
+            )
+            assert js(
+                "return document.getElementById('shop-review').textContent.includes('TZS')"
+            )
+            js("document.getElementById('onboard').requestSubmit()")
+            wait("!document.getElementById('workspace').hidden")
+            assert js(
+                "return window.requestsSent===1 && document.getElementById('business').length===1"
+            )
+            assert js("return !document.querySelector('#factor-codes li')")
+            js("document.getElementById('logout').click()")
+            sign_in()
+            js(
+                """
+                const f=document.getElementById('factor-form');
+                f.elements.code.value=arguments[0];
+                f.requestSubmit();
+            """,
+                recovery,
+            )
+            wait("!document.getElementById('workspace').hidden")
+            assert js("return !document.getElementById('setup-key').textContent")
+            with override_settings(AUTH_FACTOR_FRESH_SECONDS=2):
+                time.sleep(2.1)
+                js("""document.querySelector('[data-task="warehouses"]').click()""")
+                wait("!document.getElementById('task-form').hidden")
+                js("""
+                    const f=document.getElementById("task-form");
+                    f.elements.warehouse_name.value="Test shop";
+                    f.elements.code.value="STEP";
+                    f.requestSubmit();
+                """)
+                wait("document.getElementById('step-up').open")
+                js("document.getElementById('step-up-cancel').click()")
+                wait("!document.getElementById('save').disabled")
+                assert (
+                    js(
+                        "return document.getElementById('task-form').elements.code.value"
+                    )
+                    == "STEP"
+                )
+                js("document.getElementById('task-form').requestSubmit()")
+                wait("document.getElementById('step-up').open")
+                js(
+                    """
+                    const f=document.getElementById("step-up-form");
+                    f.elements.code.value=arguments[0];
+                    f.requestSubmit();
+                """,
+                    pyotp.TOTP(key).at(timezone.now() + timedelta(seconds=30)),
+                )
+                wait(
+                    "document.getElementById('outcome').textContent.includes('Warehouse added')"
+                )
+                assert js(
+                    "return !document.getElementById('step-up-form').elements.code.value"
+                )
         finally:
             server.shutdown()
             thread.join(timeout=5)

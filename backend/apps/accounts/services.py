@@ -19,7 +19,7 @@ from rest_framework.exceptions import (
     ValidationError,
 )
 
-from . import repository
+from . import factors, repository
 from .security import (
     enforce_rate,
     generate_token,
@@ -118,9 +118,16 @@ def login_account(request, email, password):
 
         raise InvalidCredentials()
 
+    challenge = factors.begin(request, user)
+    if challenge:
+        return None, challenge
+    return establish_session(request, user), {}
+
+
+def establish_session(request, user, *, verified=False):
     if not repository.record_login(
         user,
-        correlation_id,
+        request_uuid(request),
     ):
         raise InvalidCredentials()
 
@@ -128,7 +135,11 @@ def login_account(request, email, password):
 
     request.session.flush()
 
-    login(request, user)
+    login(request, user, backend=settings.AUTHENTICATION_BACKENDS[0])
+    request.session["factor_verified"] = verified
+    if verified:
+        request.session["factor_verified_at"] = int(timezone.now().timestamp())
+    request.session["last_staff_activity"] = int(timezone.now().timestamp())
 
     request.session.set_expiry(
         timezone.now() + timedelta(seconds=settings.AUTH_SESSION_LIFETIME_SECONDS)

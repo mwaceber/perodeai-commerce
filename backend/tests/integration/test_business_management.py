@@ -398,6 +398,15 @@ def test_cancelled_and_replaced_invitations():
     )
 
     assert first_id != second_id
+    url = ORG + "invitations/preview/"
+    assert write(owner, url, {"token": new_token}).status_code == 400
+    assert write(employee, url, {"token": old_token}).status_code == 400
+    preview = write(employee, url, {"token": new_token})
+    assert preview.status_code == 200
+    details = preview.json()
+    assert details["business"] == "Day 006 Test Business" and details["role"] == "staff"
+    assert set(details) == {"business", "slug", "branch_scope", "branches", "role"}
+    assert employee.get(ORG).json() == []
 
     assert (
         accept_invitation(
@@ -414,6 +423,7 @@ def test_cancelled_and_replaced_invitations():
     )
 
     assert cancelled.status_code == 204
+    assert write(employee, url, {"token": new_token}).status_code == 400
 
     assert (
         accept_invitation(

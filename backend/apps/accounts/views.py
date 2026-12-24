@@ -7,7 +7,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import serializers, services
+from . import factors, serializers, services
 
 
 def identity_payload(user):
@@ -68,6 +68,8 @@ class LoginView(PublicAuthView):
         request=serializers.LoginSerializer,
         responses={
             200: serializers.LoginResponseSerializer,
+            202: serializers.ChallengeSerializer,
+            503: serializers.ErrorSerializer,
             400: serializers.ErrorSerializer,
             403: serializers.ErrorSerializer,
             429: serializers.ErrorSerializer,
@@ -78,13 +80,45 @@ class LoginView(PublicAuthView):
 
         serializer.is_valid(raise_exception=True)
 
-        user = services.login_account(
+        user, challenge = services.login_account(
             request._request,
             **serializer.validated_data,
         )
 
+        if challenge:
+            return Response(challenge, status=202)
         return Response(
             {
+                "user": identity_payload(user),
+                "csrf_token": get_token(request._request),
+            }
+        )
+
+
+class FactorView(PublicAuthView):
+    @extend_schema(
+        operation_id="auth_factor",
+        tags=["Authentication"],
+        request=serializers.FactorInput,
+        responses={
+            200: serializers.LoginResponseSerializer,
+            202: serializers.ChallengeSerializer,
+            400: serializers.ErrorSerializer,
+            403: serializers.ErrorSerializer,
+            429: serializers.ErrorSerializer,
+            503: serializers.ErrorSerializer,
+        },
+    )
+    def post(self, request):
+        serializer = serializers.FactorInput(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user, result = factors.verify(request._request, **serializer.validated_data)
+        if user is None:
+            return Response(result, status=202)
+        services.establish_session(request._request, user, verified=True)
+        return Response(
+            {
+                **result,
                 "user": identity_payload(user),
                 "csrf_token": get_token(request._request),
             }
@@ -188,7 +222,33 @@ class CurrentIdentityView(NoStoreAPIView):
         return Response(identity_payload(request.user))
 
 
+class StepUpView(NoStoreAPIView):
+    allow_stale_factor = True
+    parser_classes = [JSONParser]
+
+    @extend_schema(
+        operation_id="auth_step_up",
+        tags=["Authentication"],
+        request=serializers.StepUpInput,
+        description="A fresh, unused authenticator code renews write access for 15 minutes. Retry the original request with the same command key after HTTP 204.",
+        responses={
+            204: None,
+            400: serializers.ErrorSerializer,
+            403: serializers.ErrorSerializer,
+            429: serializers.ErrorSerializer,
+            503: serializers.ErrorSerializer,
+        },
+    )
+    def post(self, request):
+        serializer = serializers.StepUpInput(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        factors.step_up(request._request, serializer.validated_data["code"])
+        return Response(status=204)
+
+
 class LogoutView(NoStoreAPIView):
+    allow_stale_factor = True
+
     @extend_schema(
         operation_id="auth_logout",
         tags=["Authentication"],

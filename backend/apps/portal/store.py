@@ -1,3 +1,4 @@
+import re
 from uuid import UUID
 
 from django.urls import path
@@ -10,6 +11,7 @@ from rest_framework.response import Response
 from apps.accounting.views import AccountingJSONParser
 from apps.accounts.security import enforce_rate, request_uuid
 from apps.accounts.views import NoStoreAPIView, PublicAuthView
+from apps.insights.catalogue import budget_filter
 from apps.integrity.transactions import execute_command, strict_validate
 from apps.inventory.serializers import QuantityField, UnitCostField
 from apps.sales.serializers import AmountField, PositiveAmountField
@@ -58,6 +60,15 @@ class WebOrder(ShopTicket):
         return rows
 
 
+# Drop declared automated traffic at collection. Do not store user agents
+# or use them to infer identity. This cannot identify disguised automation.
+AUTOMATED_VISIT = re.compile(
+    r"(?:bot\b|crawler|spider|slurp|facebookexternalhit|previewservice|lighthouse|"
+    r"^curl/|^wget/|^python-requests/|^go-http-client/)",
+    re.IGNORECASE,
+)
+
+
 class ShopEvent(s.Serializer):
     kind = s.ChoiceField(choices=["view", "cart"])
     visitor = s.UUIDField()
@@ -83,10 +94,26 @@ def public_view(action, contract):
                 window_seconds=900,
             )
             data = strict_validate(contract, request.data)
-            result = json_call(
-                "SELECT platform.shop_public(%s,%s,%s::jsonb)::text",
-                [shop, action, encode_payload(data)],
+            if action == "event":
+                if not data["consent"]:
+                    raise ValidationError("Visit measurement requires consent.")
+                if AUTOMATED_VISIT.search(request.headers.get("User-Agent", "")):
+                    return Response({"recorded": False})
+            term, ceiling, currency = (
+                budget_filter(data.get("search", ""))
+                if action == "catalog"
+                else ("", None, None)
             )
+            if ceiling is not None:
+                result = json_call(
+                    "SELECT platform.catalog_below(%s,%s::jsonb,%s,%s)::text",
+                    [shop, encode_payload(data | {"search": term}), ceiling, currency],
+                )
+            else:
+                result = json_call(
+                    "SELECT platform.shop_public(%s,%s,%s::jsonb)::text",
+                    [shop, action, encode_payload(data)],
+                )
             if action == "catalog":
                 result["has_more"] = len(result["items"]) > 24
                 result["items"] = result["items"][:24]

@@ -5,8 +5,66 @@ DECLARE
     v_table TEXT;
     v_role TEXT;
     v_privilege TEXT;
+    routine TEXT;
 BEGIN
+    IF has_function_privilege('perodeai_app','platform.shop_public_base(text,text,jsonb)','EXECUTE')
+        OR has_function_privilege('perodeai_tenant_operator','platform.shop_public_base(text,text,jsonb)','EXECUTE')
+        OR has_function_privilege('perodeai_worker','platform.shop_public_base(text,text,jsonb)','EXECUTE') THEN
+        RAISE EXCEPTION 'Old storefront routine still accessible';
+    END IF;
+    FOREACH v_role IN ARRAY ARRAY['perodeai_app','perodeai_worker','perodeai_tenant_operator'] LOOP
+        IF has_table_privilege(v_role,'analytics.review_decisions','SELECT, INSERT, UPDATE, DELETE, TRUNCATE') THEN
+            RAISE EXCEPTION 'Private review decisions exposed to %',v_role;
+        END IF;
+        IF has_function_privilege(v_role,'analytics.sku_days(uuid,uuid,uuid,text,date)','EXECUTE') THEN
+            RAISE EXCEPTION 'Private forecast history exposed to %',v_role;
+        END IF;
+        IF has_function_privilege(v_role,
+                'platform.activate_product(uuid,uuid,uuid,uuid,platform.catalogue_requests)','EXECUTE')
+           OR has_table_privilege(v_role,'platform.catalogue_requests','SELECT, INSERT, UPDATE, DELETE, TRUNCATE') THEN
+            RAISE EXCEPTION 'Private catalogue setup exposed to %',v_role;
+        END IF;
+    END LOOP;
+    FOREACH routine IN ARRAY ARRAY[
+        'platform.catalog_below(text,jsonb,numeric,text)',
+        'analytics.products_below(uuid,uuid,uuid,uuid,text,numeric,text)',
+        'analytics.journey_review(uuid,uuid,uuid,uuid,integer)',
+        'analytics.record_signals(uuid,uuid,uuid,uuid,uuid,jsonb)',
+        'analytics.review_queue(uuid,uuid,uuid,uuid,text,text,integer)',
+        'analytics.classify_review(uuid,uuid,uuid,uuid,uuid,uuid,integer,text)',
+        'analytics.channel_features(uuid,uuid,uuid,uuid)',
+        'analytics.planning_features(uuid,uuid,uuid,uuid)',
+        'analytics.sku_history(uuid,uuid,uuid,uuid,text,uuid,uuid)',
+        'analytics.day_review(uuid,uuid,uuid,uuid,date,uuid,integer)',
+        'platform.receiving_lookup(uuid,uuid,uuid,uuid,text,text,integer,uuid)',
+        'platform.receiving_command(uuid,uuid,uuid,uuid,uuid,text,jsonb)',
+        'platform.sku_match(uuid,uuid,uuid,uuid,text)',
+        'platform.catalogue_queue(uuid,uuid,uuid,uuid,text,text,integer)',
+        'platform.product_request_command(uuid,uuid,uuid,uuid,uuid,text,jsonb)',
+        'platform.branch_stock_read(uuid,uuid,uuid,uuid,text,uuid,text,integer)',
+        'platform.branch_stock_command(uuid,uuid,uuid,uuid,uuid,text,jsonb)',
+        'platform.catalogue_review(uuid,uuid,uuid,uuid,text,integer)',
+        'platform.catalogue_edit(uuid,uuid,uuid,uuid,uuid,text,jsonb)',
+        'platform.stock_history(uuid,uuid,uuid,uuid,text,integer)',
+        'platform.shop_public(text,text,jsonb)',
+        'platform.reviewed_sale(uuid,uuid,uuid,uuid,uuid,text,jsonb)',
+        'platform.counter_options(uuid,uuid,uuid,uuid,uuid,text)',
+        'platform.counter_receipts(uuid,uuid,uuid,uuid,uuid,integer)',
+        'platform.counter_customers(uuid,uuid,uuid,uuid,text,integer)'
+    ] LOOP
+        IF NOT has_function_privilege('perodeai_app',routine,'EXECUTE')
+           OR has_function_privilege('perodeai_worker',routine,'EXECUTE')
+           OR has_function_privilege('perodeai_tenant_operator',routine,'EXECUTE')
+           OR NOT EXISTS (SELECT FROM pg_proc WHERE oid=routine::regprocedure
+               AND prosecdef AND proowner='perodeai_owner'::regrole
+               AND 'search_path=pg_catalog, pg_temp'=ANY(proconfig)) THEN
+            RAISE EXCEPTION 'Unexpected counter authority %',routine;
+        END IF;
+    END LOOP;
+
     FOREACH v_table IN ARRAY ARRAY[
+        'platform.catalogue_requests',
+        'platform.retail_commands',
         'commerce_sales.receipt_counters',
         'commerce_sales.sales',
         'commerce_sales.sale_lines',

@@ -224,6 +224,20 @@ def send_invitation(email, tokens, result):
     }
 
 
+def preview_employee_invitation(request, token):
+    enforce_rate(
+        request._request,
+        action="employee-invitation-preview",
+        identifier=str(request.user.pk),
+        ip_limit=100,
+        identifier_limit=20,
+    )
+    return json_call(
+        "SELECT tenancy.invitation_preview(%s,%s,%s,%s)::text",
+        [*actor_arguments(request), token_digest(token), request_uuid(request)],
+    )
+
+
 def accept_employee_invitation(request, token):
     enforce_rate(
         request._request,

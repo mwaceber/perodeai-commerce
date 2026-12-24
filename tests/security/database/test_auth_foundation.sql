@@ -8,6 +8,8 @@ BEGIN
     FOREACH table_name IN ARRAY ARRAY[
         'identity.auth_users',
         'identity.auth_tokens',
+        'identity.auth_factors',
+        'governance.factor_events',
         'identity.auth_rate_windows',
         'governance.auth_events'
     ]
@@ -51,6 +53,24 @@ BEGIN
         RAISE EXCEPTION
             'Authentication table lacks forced RLS';
     END IF;
+
+    FOREACH table_name IN ARRAY ARRAY['identity.auth_factors','governance.factor_events']
+    LOOP
+        IF NOT EXISTS (SELECT FROM pg_class WHERE oid=table_name::regclass
+            AND relrowsecurity AND relforcerowsecurity)
+           OR has_table_privilege('perodeai_worker',table_name,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')
+        THEN RAISE EXCEPTION 'Factor storage privilege failure'; END IF;
+    END LOOP;
+    FOREACH privilege_name IN ARRAY ARRAY[
+        'identity.factor_state(uuid,uuid)',
+        'identity.factor_commit(uuid,uuid,uuid,bigint,text,text,text[],boolean)',
+        'identity.upgrade_password_hash(uuid,uuid,text,text)'
+    ] LOOP
+        IF has_function_privilege('perodeai_worker',privilege_name,'EXECUTE')
+           OR has_function_privilege('perodeai_tenant_operator',privilege_name,'EXECUTE')
+           OR NOT has_function_privilege('perodeai_app',privilege_name,'EXECUTE')
+        THEN RAISE EXCEPTION 'Unexpected authentication operation grant'; END IF;
+    END LOOP;
 
     RAISE NOTICE
         'PASS: Authentication table RLS';

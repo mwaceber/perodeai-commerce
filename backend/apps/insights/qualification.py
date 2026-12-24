@@ -1,9 +1,11 @@
 """Tenant-local decision support. No training across organizations or automatic actions."""
 
-from datetime import date
+from bisect import bisect_left, bisect_right
+from collections import Counter
+from datetime import date, timedelta
 from decimal import ROUND_CEILING, Decimal
 
-from .metrics import number, ratio
+from .metrics import customer_segments, number, ratio
 
 D = Decimal
 
@@ -93,7 +95,7 @@ def late_score(age, span, n):
     return min(100, age * (n - 1) * 50 // span)
 
 
-def churn_holdout(rows):
+def holdout_metrics(rows):
     # At the historical cutoff, use only preceding visits to predict no visit in 60 days.
     flagged = correct = lost = 0
     for age, span, n, subsequent in rows:
@@ -112,33 +114,79 @@ def churn_holdout(rows):
     }
 
 
-def retention(rows, customers):
-    # Mid-ranks preserve ties. The 500-row display cap also bounds the peer population.
-    active = [r for r in customers if r["frequency"]]
-    columns = [
-        [-r["recency_days"] for r in active],
-        [r["frequency"] for r in active],
-        [number(r["monetary"], signed=True) for r in active],
-    ]
+def churn_holdout(rows):
+    # Cohorts depend exclusively on distinct visit days before the cutoff.
+    return holdout_metrics(rows) | {
+        "cohorts": {
+            "three": holdout_metrics([r for r in rows if r[2] == 3]),
+            "four_plus": holdout_metrics([r for r in rows if r[2] >= 4]),
+        }
+    }
 
-    def rank(values, value):
-        midpoint = sum(2 * (x < value) + (x == value) for x in values)
-        return min(5, 1 + 5 * midpoint // (2 * len(values)))
 
+def rank_buyers(customers):
+    """Rank only buyers present at this cutoff. Equal values share a midpoint."""
+
+    def values(c):
+        return (-c["recency_days"], c["frequency"], number(c["monetary"], signed=True))
+
+    active = [values(c) for c in customers if c["frequency"]]
+    columns = [sorted(column) for column in zip(*active, strict=True)]
+
+    def rank(column, value):
+        midpoint = bisect_left(column, value) + bisect_right(column, value)
+        return str(min(5, 1 + 5 * midpoint // (2 * len(column))))
+
+    for c in customers:
+        c["rfm"] = None
+        if len(active) >= 5 and c["frequency"]:
+            c["rfm"] = "".join(
+                rank(column, value)
+                for column, value in zip(columns, values(c), strict=True)
+            )
+
+
+def buyer_movement(features, customers):
+    prior = list(customer_segments(features["prior_customers"]))
+    rank_buyers(prior)
+    by_id = {r["id"]: r for r in prior}
+    changes = Counter()
+    for c in customers:
+        old = by_id.get(c["id"])
+        c["previous"] = old
+        c["previous_activity"] = None
+        if old and old["frequency"]:
+            c["previous_activity"] = "inactive" if old["inactive"] else "active"
+        changes[old["segment"] if old else "new_record", c["segment"]] += 1
+    return dict(
+        cutoff=features["buyer_cutoff"],
+        previous_buyers=sum(bool(c["frequency"]) for c in prior),
+        current_buyers=sum(bool(c["frequency"]) for c in customers),
+        groups=[
+            dict(previous=a, current=b, count=n)
+            for (a, b), n in sorted(changes.items())
+        ],
+    )
+
+
+def retention(rows, customers, today):
+    rank_buyers(customers)
     for row, c in zip(rows, customers, strict=True):
         score = late_score(row.get("age"), row.get("span"), row.get("n", 0))
         if c["recency_days"] == 0 and score is not None:
             score = 0
-        c.update(overdue_index=score, rfm=None, previous_activity=None)
-        if c["frequency"] and len(active) >= 5:
-            current = (
-                -c["recency_days"],
-                c["frequency"],
-                number(c["monetary"], signed=True),
-            )
-            c["rfm"] = "".join(
-                str(rank(a, v)) for a, v in zip(columns, current, strict=True)
-            )
+        visits = row.get("n", 0)
+        age = c["recency_days"]
+        last = None
+        if today and age is not None:
+            last = (date.fromisoformat(today) - timedelta(days=age)).isoformat()
+        c.update(
+            overdue_index=score,
+            visit_days=visits,
+            last_visit=last,
+            mean_interval_days=ratio(row["span"], visits - 1) if visits >= 3 else None,
+            previous_activity=None,
+        )
         if row.get("past_n"):
             c["previous_activity"] = "inactive" if row["prior_age"] >= 60 else "active"
         if score is not None and score >= 75:
@@ -162,7 +210,9 @@ def inventory(row, stock):
         lead_observations=row.get("deliveries", 0),
         safety_stock=None,
         reorder_point=None,
+        at_reorder_point=None,
         suggested_units=None,
+        excess_days=None,
         stockout_in_days=None,
         overstock=None,
     )
@@ -194,14 +244,22 @@ def inventory(row, stock):
 
     safety = up((variance * lead).sqrt())
     point = up(rate * lead + safety)
+    limit = rate * max(60, lead + 14) + safety
+    # An open order can be late, partial or intended for a different site.
+    # Suppress a new order size until someone checks the inbound quantities.
+    suggested = (
+        up(rate * (lead + 7) + safety - available) if available <= point else D(0)
+    )
     stock.update(
         safety_stock=str(safety),
         reorder_point=str(point),
-        suggested_units=str(
-            up(rate * (lead + 7) + safety - available) if available <= point else D(0)
-        ),
+        at_reorder_point=available <= point,
+        # A short lead time must not hide a risk before the next weekly review.
+        review_reorder=stock["review_reorder"] or available <= point,
+        suggested_units=None if stock["pending_orders"] else str(max(D(0), suggested)),
+        excess_days=ratio(max(D(0), available - limit), rate),
         stockout_in_days=int(available / rate),
-        overstock=available > rate * max(60, lead + 14) + safety,
+        overstock=available > limit,
     )
 
 
@@ -248,11 +306,11 @@ def qualify(features, report):
     )
     model = seasonal(features["days"])
     report["demand"]["seasonal"] = model
-    retention(features["customers"], customers)
+    retention(features["customers"], customers, features.get("date"))
+    if "prior_customers" in features:
+        report["buyer_movement"] = buyer_movement(features, customers)
     validation = churn_holdout(features.get("holdout", []))
     report["retention_holdout"] = validation
-    for row, item in zip(features["stock"], stock, strict=True):
-        inventory(row, item)
     marketing(channels)
     journeys = features.get("journeys", [])
     report["journeys"] = [

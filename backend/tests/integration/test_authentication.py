@@ -500,3 +500,303 @@ def test_shared_rate_limit_under_concurrency():
 
     assert results.count(True) == 5
     assert results.count(False) == 7
+
+
+def test_staff_idle_expiry_and_fixed_deadline():
+    from tests.integration.test_business_management import create_actor
+
+    client, _, _ = create_actor()
+    session = client.session
+    absolute = session.get_expiry_date()
+    session["last_staff_activity"] -= 120
+    session.save()
+    response = client.get(AUTH + "me/")
+    assert response.status_code == 200
+    assert (
+        0 < int(response["X-Session-Remaining"]) <= settings.AUTH_SESSION_IDLE_SECONDS
+    )
+    refreshed = client.session
+    assert refreshed["last_staff_activity"] > session["last_staff_activity"]
+    assert refreshed.get_expiry_date() == absolute
+    refreshed.set_expiry(timezone.now() + timedelta(seconds=90))
+    refreshed.save()
+    assert 0 < int(client.get(AUTH + "me/")["X-Session-Remaining"]) <= 90
+    refreshed["last_staff_activity"] -= settings.AUTH_SESSION_IDLE_SECONDS
+    refreshed.save()
+    old_cookie = client.cookies[settings.SESSION_COOKIE_NAME].value
+    assert client.get(AUTH + "csrf/").status_code == 200
+    assert client.get(AUTH + "me/").status_code == 403
+    replay = new_client()
+    replay.cookies[settings.SESSION_COOKIE_NAME] = old_cookie
+    assert replay.get(ORGANIZATIONS).status_code == 403
+
+
+def test_auth_rejects_unexpected_fields_before_processing():
+    response = post(
+        new_client(),
+        "password/reset/request/",
+        {"email": "unknown@example.invalid", "role": "owner"},
+    )
+    assert response.status_code == 400
+    assert response.json()["error"]["details"] == {"fields": ["Unexpected input."]}
+
+
+@override_settings(
+    AUTH_FACTOR_REQUIRED=True,
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+)
+def test_authenticator_recovery_replacement_and_replay():
+    import pyotp
+    from cryptography.fernet import Fernet
+
+    from tests.integration import test_business_management as auth
+    from tests.integration.test_integrity import database_connection
+
+    with override_settings(AUTH_FACTOR_REQUIRED=False):
+        legacy, principal, email = auth.create_actor()
+    assert legacy.get(AUTH + "me/").status_code == 403
+
+    def challenge(client):
+        response = post(client, "login/", {"email": email, "password": auth.PASSWORD})
+        assert response.status_code == 202
+        assert client.get(AUTH + "me/").status_code == 403
+        assert client.get(ORGANIZATIONS).status_code == 403
+        return response.json()
+
+    def setup(client, data):
+        assert data["challenge"] == "enroll"
+        otp = pyotp.TOTP(data["setup_key"])
+        (email_code,) = re.findall(r"(?m)^[0-9a-f]{16}$", mail.outbox[-1].body)
+        code = otp.now()
+        response = post(client, "factor/", {"code": code, "email_code": email_code})
+        assert response.status_code == 200
+        assert client.get(AUTH + "me/").status_code == 200
+        codes = response.json()["recovery_codes"]
+        assert len(set(codes)) == 10
+        with database_connection("perodeai_admin") as db:
+            seed, hashes, granted = db.execute(
+                """
+                SELECT encrypted_seed,recovery_hashes,
+                    has_table_privilege('perodeai_app','identity.auth_factors','SELECT')
+                FROM identity.auth_factors WHERE principal_id=%s
+            """,
+                [principal],
+            ).fetchone()
+            assert data["setup_key"] not in seed and not granted
+            assert token_digest(codes[0]) in hashes and codes[0] not in hashes
+        return otp, code, codes
+
+    with override_settings(AUTH_FACTOR_KEY=Fernet.generate_key().decode()):
+        first = auth.new_client()
+        data = challenge(first)
+        otp, code, codes = setup(first, data)
+        second = auth.new_client()
+        assert challenge(second) == {"challenge": "verify"}
+        assert post(second, "factor/", {"code": code}).status_code == 403
+        assert post(second, "factor/", {"code": codes[0]}).status_code == 200
+        assert first.get(AUTH + "me/").status_code == 403
+        third = auth.new_client()
+        challenge(third)
+        assert post(third, "factor/", {"code": codes[0]}).status_code == 403
+        future = otp.at(timezone.now() + timedelta(seconds=30))
+        assert post(third, "factor/", {"code": future}).status_code == 200
+        replacement = auth.new_client()
+        challenge(replacement)
+        result = post(replacement, "factor/", {"code": codes[1], "replace": True})
+        assert result.status_code == 202
+        assert replacement.get(AUTH + "me/").status_code == 403
+        setup(replacement, result.json())
+        assert third.get(AUTH + "me/").status_code == 403
+        assert len(mail.outbox) >= 6
+        fourth = auth.new_client()
+        challenge(fourth)
+        assert post(fourth, "factor/", {"code": codes[2]}).status_code == 403
+
+
+def test_factor_invalid_expired_and_parallel_recovery():
+    from threading import Barrier
+
+    import pyotp
+    from cryptography.fernet import Fernet
+
+    from tests.integration import test_business_management as auth
+
+    _, _, email = auth.create_actor()
+    credentials = {"email": email, "password": auth.PASSWORD}
+    with override_settings(
+        AUTH_FACTOR_REQUIRED=True,
+        AUTH_FACTOR_KEY=Fernet.generate_key().decode(),
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    ):
+        client = auth.new_client()
+        setup = post(client, "login/", credentials).json()
+        token = re.findall(r"(?m)^[0-9a-f]{16}$", mail.outbox[-1].body)[0]
+        code = pyotp.TOTP(setup["setup_key"]).now()
+        assert post(client, "factor/", {"code": code}).status_code == 403
+        assert client.get(AUTH + "me/").status_code == 403
+        confirmed = post(client, "factor/", {"code": code, "email_code": token})
+        assert confirmed.status_code == 200
+        payload = {"code": confirmed.json()["recovery_codes"][0]}
+        expired = auth.new_client()
+        assert post(expired, "login/", credentials).status_code == 202
+        session = expired.session
+        session["factor"]["expires"] = 0
+        session.save()
+        assert post(expired, "factor/", payload).status_code == 403
+
+        attempts = [auth.new_client(), auth.new_client()]
+        for attempt in attempts:
+            assert post(attempt, "login/", credentials).status_code == 202
+        ready = Barrier(2)
+
+        def consume(attempt):
+            try:
+                ready.wait(timeout=10)
+                return post(attempt, "factor/", payload).status_code
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            assert sorted(pool.map(consume, attempts)) == [200, 403]
+        assert sorted(a.get(AUTH + "me/").status_code for a in attempts) == [200, 403]
+
+
+def test_step_up_expires_before_writes_and_preserves_the_absolute_deadline():
+    import pyotp
+    from cryptography.fernet import Fernet
+
+    from tests.integration import test_business_management as auth
+
+    _, principal, email = auth.create_actor()
+    client = auth.new_client()
+    with override_settings(
+        AUTH_FACTOR_REQUIRED=True,
+        AUTH_FACTOR_KEY=Fernet.generate_key().decode(),
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    ):
+        login = post(client, "login/", {"email": email, "password": auth.PASSWORD})
+        totp = pyotp.TOTP(login.json()["setup_key"])
+        token = re.findall(r"(?m)^[0-9a-f]{16}$", mail.outbox[-1].body)[0]
+        code = totp.now()
+        enrollment = post(client, "factor/", {"code": code, "email_code": token})
+        recovery = enrollment.json()["recovery_codes"][0]
+        session = client.session
+        original = session.session_key
+        deadline = session.get_expiry_date()
+        session["factor_verified_at"] -= settings.AUTH_FACTOR_FRESH_SECONDS
+        session.save()
+        payload = auth.business_payload()
+        headers = {
+            "HTTP_IDEMPOTENCY_KEY": str(uuid4()),
+            "HTTP_WORKSPACE_ACTOR": str(principal),
+        }
+        url = ORGANIZATIONS + "onboard/"
+        denied = auth.write(client, url, payload, **headers)
+        assert (
+            denied.status_code == 403
+            and denied.json()["error"]["code"] == "verification_required"
+        )
+        assert client.get(ORGANIZATIONS).json() == []
+        assert post(client, "step-up/", {"code": recovery}).status_code == 400
+        assert post(client, "step-up/", {"code": code}).status_code == 403
+        assert (
+            client.post(
+                AUTH + "step-up/", data={"code": code}, content_type="application/json"
+            ).status_code
+            == 403
+        )
+        assert auth.write(client, url, payload, **headers).status_code == 403
+        fresh = totp.at(timezone.now() + timedelta(seconds=30))
+        assert post(client, "step-up/", {"code": fresh}).status_code == 204
+        assert (
+            client.session.session_key != original
+            and client.session.get_expiry_date() == deadline
+        )
+        assert post(client, "step-up/", {"code": fresh}).status_code == 403
+        assert (
+            auth.write(
+                client,
+                url,
+                payload,
+                **(headers | {"HTTP_WORKSPACE_ACTOR": str(uuid4())}),
+            ).status_code
+            == 403
+        )
+        assert auth.write(client, url, payload, **headers).status_code == 201
+        assert auth.write(client, url, payload, **headers).status_code == 200
+        assert len(client.get(ORGANIZATIONS).json()) == 1
+        session = client.session
+        del session["factor_verified_at"]
+        session.save()
+        assert auth.write(client, url, payload, **headers).status_code == 403
+        assert post(client, "logout/", {}).status_code == 204
+
+
+def test_legacy_password_upgrade_is_salted_and_cannot_overwrite_newer_credentials():
+    from django.contrib.auth.hashers import check_password, make_password
+
+    from tests.integration import test_business_management as auth
+    from tests.integration.test_integrity import database_connection
+
+    _, principal, email = auth.create_actor()
+    _, other, _ = auth.create_actor()
+    initial = repository.lookup_account(principal_id=principal).password
+    second = repository.lookup_account(principal_id=other).password
+    assert initial.startswith("argon2$argon2id$") and second.startswith(
+        "argon2$argon2id$"
+    )
+    assert initial.split("$")[-2] != second.split("$")[-2]
+    legacy = make_password(auth.PASSWORD, hasher="pbkdf2_sha256")
+    with database_connection("perodeai_admin") as db:
+        db.execute(
+            "UPDATE identity.auth_users SET password=%s WHERE principal_id=%s",
+            [legacy, principal],
+        )
+    before = repository.lookup_account(principal_id=principal)
+    client = auth.new_client()
+    assert (
+        post(
+            client, "login/", {"email": email, "password": "Incorrect passphrase"}
+        ).status_code
+        == 403
+    )
+    assert repository.lookup_account(principal_id=principal).password == legacy
+    assert (
+        post(client, "login/", {"email": email, "password": auth.PASSWORD}).status_code
+        == 200
+    )
+    assert client.get(AUTH + "me/").status_code == 200
+    updated = repository.lookup_account(principal_id=principal)
+    assert updated.password.startswith("argon2$argon2id$")
+    assert check_password(auth.PASSWORD, updated.password)
+    assert updated.session_version == before.session_version
+    assert not repository.upgrade_password_hash(before, initial)
+    assert (
+        repository.lookup_account(principal_id=principal).password == updated.password
+    )
+
+
+def test_cross_origin_write_denied_with_valid_cookie_and_csrf():
+    from tests.integration import test_business_management as auth
+
+    client, _, _ = auth.create_actor()
+    url = ORGANIZATIONS + "onboard/"
+    payload = auth.business_payload()
+    for origin in ("https://elsewhere.invalid", "null", "http://testserver.invalid"):
+        response = auth.write(
+            client, url, payload, HTTP_ORIGIN=origin, HTTP_IDEMPOTENCY_KEY=str(uuid4())
+        )
+        assert response.status_code == 403
+        assert "Access-Control-Allow-Origin" not in response
+        assert "Access-Control-Allow-Credentials" not in response
+    assert client.get(ORGANIZATIONS).json() == []
+    assert (
+        auth.write(
+            client,
+            url,
+            payload,
+            HTTP_ORIGIN="http://testserver",
+            HTTP_IDEMPOTENCY_KEY=str(uuid4()),
+        ).status_code
+        == 201
+    )

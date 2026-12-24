@@ -19,6 +19,7 @@ def test_workspace_assets_are_public_but_contain_no_session_data():
         assert content_type in response["Content-Type"]
         assert "script-src 'self'" in response["Content-Security-Policy"]
         assert "frame-ancestors 'none'" in response["Content-Security-Policy"]
+        assert response["Referrer-Policy"] == "same-origin"
         assert not response.cookies
         response.close()
     assert client.get("/workspace/urls.py").status_code == 404

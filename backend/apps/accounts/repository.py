@@ -123,6 +123,13 @@ def complete_token(
     )
 
 
+def upgrade_password_hash(user, replacement):
+    return scalar(
+        "SELECT identity.upgrade_password_hash(%s,%s,%s,%s)",
+        [user.pk, user.session_version, user.password, replacement],
+    )
+
+
 def change_password(user, password_hash, request_id):
     return scalar(
         """

@@ -4,14 +4,18 @@ from .views import (
     ActivationView,
     CSRFView,
     CurrentIdentityView,
+    FactorView,
     LoginView,
     LogoutView,
     PasswordChangeView,
     PasswordResetConfirmView,
     PasswordResetRequestView,
+    StepUpView,
 )
 
 urlpatterns = [
+    path("step-up/", StepUpView.as_view(), name="auth-step-up"),
+    path("factor/", FactorView.as_view(), name="auth-factor"),
     path(
         "csrf/",
         CSRFView.as_view(),

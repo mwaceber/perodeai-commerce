@@ -101,19 +101,28 @@ def customer_segments(rows):
 
 
 def stock_scenario(row, history_days):
+    from .qualification import inventory
+
     available = number(row["available"])
     units = number(row["units_30d"])
-    full_window = history_days >= 30 and units > 0
+    observed = row.get("observed_days", min(30, history_days))
+    full_window = observed >= 30 and units > 0
     price = number(row["price"]) if row["price"] is not None else None
     cost = number(row["unit_cost"]) if row["unit_cost"] is not None else None
     margin = price - cost if price is not None and cost is not None else None
-    return {
+    stock = {
         "variant_id": str(row["variant_id"]),
         **{
             key: row[key]
-            for key in ("product", "variant", "unit_code", "price")
+            for key in ("sku", "product", "variant", "unit_code", "price")
             if key in row
         },
+        "observed_days": observed,
+        "velocity": ratio(units, 30) if observed >= 30 else None,
+        "pending_orders": row.get("pending_orders", 0),
+        "pending_units": format(number(row.get("pending_units", 0)), "f"),
+        "late_units": format(number(row.get("late_units", 0)), "f"),
+        "next_delivery": row.get("next_delivery"),
         "available": format(available, "f"),
         "units_30d": format(units, "f"),
         "days_of_cover": ratio(available * 30, units) if full_window else None,
@@ -127,6 +136,8 @@ def stock_scenario(row, history_days):
             else None
         ),
     }
+    inventory(row, stock)
+    return stock
 
 
 def channel_metrics(row, quality):
@@ -134,11 +145,40 @@ def channel_metrics(row, quality):
     revenue = number(row["revenue"], signed=True)
     cost = number(row["cost"], signed=True) if row["cost"] is not None else None
     spend = number(row["spend"]) if row["spend"] is not None else None
+    requests = row.get("requested")
+    conflicts = row.get("currency_conflicts", 0)
+    if conflicts:
+        spend = None
     valid = views >= carts >= orders >= 0
+    if requests is not None:
+        valid = valid and carts >= requests >= orders and orders == row["accepted"]
     if not valid:
         quality["inconsistent_funnels"] += 1
     return {
         "channel": row["channel"],
+        **{
+            key: row.get(key)
+            for key in (
+                "requested",
+                "cancelled",
+                "pending",
+                "accepted",
+                "spend_records",
+                "last_spend",
+                "original_sales",
+                "credits",
+                "refunds",
+                "returned",
+            )
+        },
+        "currency_conflicts": conflicts,
+        "consistent": valid,
+        "cart_to_request_pct": ratio(requests * 100, carts)
+        if valid and requests is not None
+        else None,
+        "request_to_sale_pct": ratio(orders * 100, requests)
+        if valid and requests is not None
+        else None,
         "campaign": row.get("campaign", ""),
         "views": views,
         "carts": carts,
@@ -184,14 +224,22 @@ NEGATIVE.update(
 NEGATION = {"not", "never", "no", "isn't", "wasn't", "si", "sio", "siyo", "hakuna"}
 
 
+def review_signals(review):
+    # Only presence flags leave the parser, never individual words.
+    tokens = set(re.findall(r"[a-z]+(?:'[a-z]+)?", review.casefold().replace("’", "'")))
+    return sum(
+        1 << bit
+        for bit, vocab in enumerate((POSITIVE, NEGATIVE, NEGATION))
+        if tokens & vocab
+    )
+
+
 def sentiment(reviews):
     counts = {"positive": 0, "negative": 0, "uncertain": 0}
     for review in reviews:
-        tokens = set(
-            re.findall(r"[a-z]+(?:'[a-z]+)?", review.casefold().replace("’", "'"))
-        )
-        positive, negative = bool(tokens & POSITIVE), bool(tokens & NEGATIVE)
-        if tokens & NEGATION or positive == negative:
+        flags = review_signals(review)
+        positive, negative = bool(flags & 1), bool(flags & 2)
+        if flags & 4 or positive == negative:
             counts["uncertain"] += 1
         else:
             counts["positive" if positive else "negative"] += 1
@@ -214,10 +262,16 @@ def analyze(features):
         urgent = sum(row["review_reorder"] is True for row in stock)
         if urgent:
             noun = "variant" if urgent == 1 else "variants"
-            recommendation = (
-                f"Review {urgent} {noun} with under seven days of cover at the trailing "
-                "30-day sales rate. Check supplier lead times before ordering."
-            )
+            if any(r["at_reorder_point"] for r in stock):
+                recommendation = (
+                    f"Review {urgent} {noun} for replenishment. Check the reorder point, "
+                    "supplier lead time and open orders before buying."
+                )
+            else:
+                recommendation = (
+                    f"Review {urgent} {noun} with under seven days of cover at the trailing "
+                    "30-day sales rate. Check supplier lead times before ordering."
+                )
         elif any(number(r["available"]) == 0 and number(r["units_30d"]) for r in stock):
             recommendation = "Check stock for recently sold items with no available units. Confirm pending receipts before ordering."
         elif demand["units_next_7d"] is None:

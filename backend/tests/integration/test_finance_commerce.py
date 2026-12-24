@@ -7,7 +7,7 @@ import pytest
 from tests.integration import test_procurement as purchases
 from tests.integration import test_sales as sales
 from tests.integration.test_business_management import write
-from tests.integration.test_integrity import assert_integrity
+from tests.integration.test_integrity import assert_integrity, compete
 from tests.integration.test_inventory import balance
 
 pytestmark = [
@@ -214,3 +214,45 @@ def test_cutover_stock_adjustment_reversal_and_no_backfill():
             "SELECT count(*) FROM commerce_finance.reconciliation WHERE organization_id = %s",
             [f["org"]],
         ).fetchone() == (0,)
+
+
+@pytest.mark.parametrize("replay", [False, True], ids=["distinct-keys", "same-key"])
+def test_concurrent_final_collection_posts_once(replay):
+    f = sales.prepare(quantity=2)
+    f["finance"] = f"/api/v1/organizations/{f['org']}/accounting/"
+    assert sales.command(f["owner"], f["finance"], "enable/", {}).status_code == 201
+    buyer = sales.command(
+        f["owner"], f["sales"], "customers/create/", {"display_name": "Fixture buyer"}
+    )
+    assert buyer.status_code == 201
+    sale = sales.confirmed_sale(f, customer_id=buyer.json()["customer_id"])
+    deposit = [{"method": "cash", "amount": "10000.00"}]
+    assert sales.complete(f, sale, deposit).status_code == 201
+    assert trial_balance(f)["AR"] == (25000, 10000)
+
+    payload = {"sale_id": sale, "method": "cash", "amount": "15000.00"}
+    first = str(uuid4())
+    second = first if replay else str(uuid4())
+
+    def collect(client, key):
+        return sales.command(client, f["sales"], "payments/record/", payload, key=key)
+
+    results = compete(
+        f["owner"], [lambda c: collect(c, first), lambda c: collect(c, second)]
+    )
+    assert sorted(results) == ([200, 201] if replay else [201, 409])
+    winner = (first, second)[results.index(201)]
+    assert collect(f["owner"], winner).status_code == 200
+
+    position = sales.read(f, "transactions", sale)[0]
+    assert position["payment_status"] == "paid"
+    assert Decimal(position["outstanding_amount"]) == 0
+    assert Decimal(position["total_paid"]) == 25000
+    assert len(sales.read(f, "payments", sale)) == 2
+    assert Decimal(balance(f)["on_hand"]) == 1
+    accounts = trial_balance(f)
+    assert accounts["AR"] == (25000, 25000)
+    assert accounts["CASH"] == (25000, 0)
+    assert accounts["SALES"] == (0, 25000)
+    sales.assert_sales_reconciled(f, sale)
+    assert_integrity(f)

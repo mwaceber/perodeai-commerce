@@ -23,7 +23,7 @@ button.quiet:hover { background: #e3f0ea }
 label { display: grid; gap: .4rem; font-weight: 650; font-size: .92rem }
 input, select { color: var(--ink); background: white; border: 1px solid #879f96; min-width: 0; font-size: 1rem; width: 100% }
 #session { max-width: 100% }
-#session button { flex-shrink: 0 }
+#session button { flex-shrink: 0; max-width: 100%; white-space: normal }
 #session select { max-width: 16rem }
 #notice:not(:empty) { padding: .8rem 1rem; border-left: 4px solid #ab4729; background: #ffede7; margin-bottom: 1rem; color: #722910 }
 #welcome { display: grid; grid-template-columns: 1.1fr 1fr; align-items: center; gap: 2rem; background: white; border-radius: 1.6rem; overflow: hidden }
@@ -56,6 +56,9 @@ nav button[aria-pressed=true] { background: var(--ink); color: white }
 table { border-collapse: collapse; width: 100%; text-align: right; font-variant-numeric: tabular-nums }
 td, th { padding: .85rem; white-space: nowrap; border-bottom: 1px solid var(--line) }
 td:first-child, th:first-child { text-align: left; padding-left: 0 }
+#grid .stock-link { text-align: left; white-space: normal; width: clamp(10rem,32vw,22rem); overflow-wrap: anywhere; padding: .5rem .7rem }
+#grid .stock-link small { display: block; margin-top: .2rem }
+#grid .stock-link:focus-visible { outline-offset: -3px }
 th { font-size: .85rem; color: var(--muted) }
 #chart { display: grid; gap: .3rem; margin-top: 1rem; font-size: .88rem; font-variant-numeric: tabular-nums }
 #chart div { display: grid; gap: .75rem; grid-template-columns: 4rem 1fr minmax(5rem,auto); align-items: center; text-align: right }
@@ -134,12 +137,12 @@ fieldset { margin: 0; border: 0; padding: 0 }
 .op-group details { padding: .75rem; background: var(--paper); border-radius: .7rem }
 .op-group summary { cursor: pointer; font-weight: 650 }
 .op-group button.quiet { justify-self: start; padding: .45rem .9rem }
+body.checking-access, body.checking-access * { visibility: hidden !important }
+#verified-print { display: none }
 @media print {
-  body:has(.printable) > :not(dialog), dialog:has(.printable) > :not(form),
-  dialog:has(.printable) form :is(label,button,#task-error), dialog:has(.printable) form small:not(.printable *) { display: none !important }
-  dialog:has(.printable) { position: static; width: 100%; max-height: none; overflow: visible; padding: 0 }
+  body:not(#shop) > :not(#verified-print) { display: none !important }
   dialog::backdrop { background: transparent }
-  .printable { break-inside: auto }
+  #verified-print { display: grid; break-inside: auto }
 }
 
 #access-form { display: grid; gap: 1rem }
@@ -177,3 +180,90 @@ fieldset { margin: 0; border: 0; padding: 0 }
 #evidence details { padding:.8rem 0; border-block-start:1px solid var(--line); min-width:0 }
 #evidence summary { cursor:pointer; font-weight:680; color:var(--pine) }
 #evidence details p { margin:.65rem 0; font-size:.93rem }
+
+/* A receipt-style breakdown stays in the current business and day. */
+#explain-profit { text-align:left; border:0; padding:0; justify-self:start; max-width:100% }
+#explain-profit span { display:block; text-decoration:underline; text-underline-offset:.2em; margin-top:.4rem }
+#day-review { grid-column:1/-1; min-width:0; padding:1rem; border-top:3px solid var(--pine); background:white }
+#day-review form { display:flex; flex-wrap:wrap; gap:.75rem; align-items:end; margin-block:1rem }
+#day-review label { flex:1 1 12rem; min-width:0 }
+#day-review dl { max-width:42rem; font-variant-numeric:tabular-nums }
+#day-review dl div { display:flex; justify-content:space-between; gap:1rem; padding:.4rem 0 }
+#day-review > div > dl > div:nth-child(3) { border-top:2px solid var(--pine); font-weight:750; color:var(--pine); font-size:1.2rem }
+#day-review dd { margin:0; text-align:right }
+#day-review p, #day-review small { color:var(--muted) }
+#day-review details { border-top:1px solid var(--line); margin-top:.7rem }
+#day-review summary, #evidence summary { min-height:46px; padding-block:.7rem; cursor:pointer; color:var(--pine); font-weight:650 }
+#day-evidence { margin-top:1.5rem; padding-top:.65rem; border-top:2px solid var(--pine) }
+#day-evidence dd, #day-evidence dt { min-width:0; overflow-wrap:anywhere }
+#day-evidence dd { flex-shrink:0; max-width:55%; font-weight:650 }
+#day-review h3 { font-size:1rem; margin:.6rem 0 }
+#evidence [data-product="1"] { --accent:#23538c }
+#evidence [data-product="2"] { --accent:#794422 }
+#evidence [data-product="3"] { --accent:#583f8d }
+#evidence [data-product="4"] { --accent:#086365 }
+#evidence [data-product="5"] { --accent:#735309 }
+#evidence [data-product="6"] { --accent:#3e5099 }
+#evidence [data-product="7"] { --accent:#883558 }
+#evidence [data-product="8"] { --accent:#155b74 }
+#evidence [data-product="9"] { --accent:#315f31 }
+#evidence details[open] summary { color:var(--accent); border-bottom:2px solid currentColor }
+input, select, button.quiet { border-color:#687f76 }
+:focus-visible { box-shadow:0 0 0 3px white }
+@media (prefers-reduced-motion:no-preference) {
+  button:active:not(:disabled) { transform:scale(.98); transition-duration:90ms }
+}
+@media (max-width:599px) {
+  main { width:calc(100% - 32px) }
+  #day-review form button, #day-review label { flex-basis:100% }
+}
+#recovery-switch { margin-top:.8rem }
+#factor-form, #factor-setup { display:grid; gap:1rem; min-width:0 }
+#factor-form { margin-top:1rem }
+#factor-error { color:#9b2534 }
+#setup-key, #factor-codes li { padding:.5rem; font:1rem/1.5 monospace; background:var(--paper); user-select:all }
+#factor-codes ul { list-style:none; padding:0 }
+#factor-codes li + li { margin-top:.3rem }
+#counter { grid-column: 1/-1; background: white; border: 1px solid var(--line); padding: clamp(1rem,3vw,2rem); border-radius: 1.3rem; min-width: 0 }
+#counter-list { margin-block: 1rem; font-variant-numeric: tabular-nums }
+#counter-list details { border-top: 1px solid var(--line); padding-block: .8rem }
+#counter-list summary { color: var(--pine); cursor: pointer; font-weight: 650; padding-block: .6rem }
+#counter-list small { display: block; margin-bottom: .8rem; color: var(--muted) }
+#step-up-form { display: grid; gap: 1rem; max-width: 30rem }
+#step-up-error { color: #8d301e }
+.loading-blocks { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap: 1rem; min-height: 10rem }
+.loading-blocks i { display: block; min-height: 7rem; background: #e0e9e5; border-radius: 1rem }
+#sku-review { display:grid; gap:.8rem; grid-template-columns:minmax(0,1fr) }
+#evidence [data-product="1"] h3 { margin-top:1.25rem }
+#evidence [data-product="1"] strong { display:block; margin-top:.8rem }
+#evidence [data-product="1"] { overflow-wrap:anywhere }
+#evidence [data-product="5"] button { margin-block:.75rem; width:100%; overflow-wrap:anywhere }
+#evidence [data-product="5"] { overflow-wrap:anywhere }
+
+#comparison :is(a,small) { display:block; margin-top:.6rem; overflow-wrap:anywhere }
+#comparison a { min-height:46px; padding-block:.6rem; color:var(--pine); text-decoration:underline }
+
+#evidence [data-product="7"] form { display:grid; gap:.75rem; grid-template-columns:minmax(0,1fr); margin-block:1rem }
+#evidence [data-product="7"] .check input { width:auto; flex-shrink:0 }
+#evidence [data-product="7"] { overflow-wrap:anywhere }
+
+/* Keep focused controls in view when the keyboard reduces the viewport. */
+:focus { scroll-margin-block: .75rem }
+[aria-invalid="true"] { border: 2px solid #962d15 }
+@media (forced-colors:active) {
+  :focus-visible { outline:3px solid Highlight; box-shadow:none }
+  [aria-invalid="true"] { border:3px double CanvasText }
+}
+@media (max-width: 36rem) {
+  #items > div { display:grid; grid-template-columns:minmax(0,1fr) auto }
+  #items span { grid-column:1/-1 }
+  #items input { max-width:100% }
+  .finder { flex-wrap:wrap }
+  .finder label { flex:1 1 10rem }
+  #cart > div { flex-wrap:wrap }
+}
+@media (max-width:36rem) {
+  #chart div { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:.4rem }
+  #chart meter { grid-row:2; grid-column:1/-1 }
+  #chart span { text-align:end }
+}

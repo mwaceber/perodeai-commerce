@@ -73,6 +73,7 @@ def test_live_collection_configuration_fails_closed(monkeypatch):
 
     from config.settings.integrations import validate_collections
 
+    monkeypatch.setenv("DEPLOYMENT_ENV", "production")
     monkeypatch.setenv("CLICKPESA_ENABLED", "1")
     monkeypatch.setenv("CLICKPESA_ORGANIZATION", str(uuid4()))
     monkeypatch.setenv("CLICKPESA_CLIENT_ID", "test")
@@ -86,3 +87,54 @@ def test_live_collection_configuration_fails_closed(monkeypatch):
         validate_collections()
     monkeypatch.setenv("CLICKPESA_ENABLED", "0")
     validate_collections()
+
+
+@pytest.mark.parametrize("environment", ["staging", "development", ""])
+def test_nonproduction_blocks_live_collection_before_network(monkeypatch, environment):
+    from apps.integrity.transactions import CommercialUnavailable
+    from apps.portal import billpay
+    from config.settings.integrations import validate_collections
+
+    monkeypatch.setenv("DEPLOYMENT_ENV", environment)
+    monkeypatch.setenv("CLICKPESA_ENABLED", "1")
+    monkeypatch.setenv("DJANGO_SETTINGS_MODULE", "config.settings.production")
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    monkeypatch.setattr(
+        billpay, "HTTPSConnection", lambda *a, **k: pytest.fail("Unexpected connection")
+    )
+    with pytest.raises(ImproperlyConfigured, match="explicit production"):
+        validate_collections()
+    with pytest.raises(CommercialUnavailable):
+        billpay.call("POST", "generate-token", {})
+
+
+def test_hsts_rollout_is_explicit_and_bounded(monkeypatch):
+    from config.settings.integrations import hsts_seconds
+
+    monkeypatch.delenv("DJANGO_HSTS_SECONDS", raising=False)
+    assert hsts_seconds() == 0
+    monkeypatch.setenv("DJANGO_HSTS_SECONDS", "3600")
+    assert hsts_seconds() == 3600
+    for invalid in ("", "true", "-1", "31536001", "1.5"):
+        monkeypatch.setenv("DJANGO_HSTS_SECONDS", invalid)
+        with pytest.raises(ImproperlyConfigured):
+            hsts_seconds()
+
+
+def test_dedicated_factor_key_required(monkeypatch):
+    from cryptography.fernet import Fernet
+
+    from config.settings.integrations import factor_key
+
+    monkeypatch.delenv("DJANGO_FACTOR_KEY", raising=False)
+    with pytest.raises(ImproperlyConfigured):
+        factor_key()
+    monkeypatch.setenv("DJANGO_FACTOR_KEY", "invalid")
+    with pytest.raises(ImproperlyConfigured):
+        factor_key()
+    key = Fernet.generate_key().decode()
+    monkeypatch.setenv("DJANGO_FACTOR_KEY", key)
+    assert factor_key() == key
+    monkeypatch.setenv("DJANGO_SECRET_KEY", key)
+    with pytest.raises(ImproperlyConfigured):
+        factor_key()

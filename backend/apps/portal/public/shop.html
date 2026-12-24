@@ -12,8 +12,9 @@
 <header><a id="switch-language" href="?lang=sw">Kiswahili</a><strong>PerodeAI · Duka</strong><a href="#basket" id="cart-link">Cart</a></header>
 <main>
   <p id="shop-message" role="status">Opening the store…</p>
+  <button id="retry-catalog" type="button" class="quiet" aria-describedby="shop-message" hidden>Retry search</button>
   <section id="tracking" hidden aria-label="Order status">
-    <h2>Your order</h2><p id="progress"></p>
+    <h2 tabindex="-1">Your order</h2><p id="progress" role="status"></p>
     <div class="tools"><button id="check">Check status</button><button class="quiet" id="forget" hidden>Finish and clear tracking</button></div>
   </section>
   <section id="market" hidden>
@@ -26,8 +27,8 @@
         <label class="check" id="consent-label" hidden><input id="consent" type="checkbox"> Allow this shop to count campaign visits, carts and purchases.</label>
         <div id="products"></div><button id="more" hidden class="quiet">More products</button>
       </div>
-      <section id="basket">
-        <h2>Your cart</h2><div id="items"></div><strong id="cart-total" aria-live="polite"></strong>
+      <section id="basket" tabindex="-1" aria-labelledby="cart-heading">
+        <h2 id="cart-heading" tabindex="-1">Your cart</h2><div id="items"></div><strong id="cart-total" aria-live="polite" aria-atomic="true"></strong>
         <form id="order" method="post" hidden>
           <label>Name<input name="buyer" maxlength="100" required autocomplete="name"></label>
           <label>Phone number<input name="phone" type="tel" pattern="[+]?[0-9]{9,15}" placeholder="+255…" required autocomplete="tel"></label>
@@ -37,7 +38,7 @@
           <label class="check"><input name="confirmed" type="checkbox" required> I confirm the order and total.</label>
           <button>Request order</button>
         </form>
-        <p role="alert" id="cart-error"></p>
+        <p role="alert" id="cart-error" tabindex="-1"></p>
       </section>
     </div>
   </section>

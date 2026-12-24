@@ -1,0 +1,8 @@
+{
+  "name": "perodeai-browser-verification",
+  "private": true,
+  "devDependencies": {
+    "axe-core": "4.11.1",
+    "playwright": "1.66.1"
+  }
+}

@@ -86,3 +86,6 @@ independent regression test.
 - Faking failed migrations.
 - Exposing administrative database credentials.
 - Automatically repairing unexplained discrepancies.
+### Execution budget
+
+Commercial command execution shares a 15-second monotonic budget across up to three database attempts, including jitter between retryable errors. Each attempt sets a transaction-local statement timeout using remaining whole milliseconds. An exhausted budget never becomes a zero (unlimited) statement timeout. The lock timeout remains two seconds. The limit governs starting and timing statements. It does not guarantee an end-to-end HTTP deadline, database connection time, network delivery or commit acknowledgment. On a timeout or uncertain result, look up the original command and reuse its unchanged key and payload. Do not infer that an interrupted transaction failed to commit.

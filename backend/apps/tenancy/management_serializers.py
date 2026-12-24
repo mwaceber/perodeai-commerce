@@ -11,6 +11,11 @@ BUSINESS_ROLES = [
 
 
 class OnboardingSerializer(serializers.Serializer):
+    # Optional to preserve the payload of older idempotent requests. Country is
+    # captured with the original registration, never inferred from the currency.
+    country_code = serializers.ChoiceField(
+        choices=["TZ", "KE", "UG", "RW", "BI", "ZM", "MW", "CD", "US"], required=False
+    )
     slug = serializers.RegexField(
         regex=r"^[a-z0-9]+(-[a-z0-9]+)*$",
         min_length=3,
@@ -144,6 +149,14 @@ class InvitationAcceptanceSerializer(serializers.Serializer):
         regex=r"^[A-Za-z0-9_-]{43}$",
         write_only=True,
     )
+
+
+class InvitationPreviewSerializer(serializers.Serializer):
+    business = serializers.CharField()
+    slug = serializers.CharField()
+    role = serializers.CharField()
+    branch_scope = serializers.ChoiceField(choices=["assigned", "all"])
+    branches = serializers.ListField(child=serializers.CharField())
 
 
 class InvitationAcceptedSerializer(serializers.Serializer):

@@ -269,3 +269,196 @@ def test_demand_range_drift_and_forward_coverage():
     assert watch["drift_review"]
     del shock[1]
     assert "units_range" not in report(days=shock)["demand"]["seasonal"]["daily"][0]
+
+
+def test_interval_boundary_prevalence_and_sparse_cohorts():
+    rows = [
+        dict(
+            id=i,
+            frequency=4,
+            monetary="90",
+            recency_days=age,
+            n=n,
+            age=age or 15,
+            span=20,
+            past_n=3,
+            prior_age=62,
+        )
+        for i, (age, n) in enumerate([(15, 3), (14, 3), (0, 3), (65, 2)])
+    ]
+    result = report(
+        date="2026-03-01",
+        customers=rows,
+        holdout=[[15, 20, 3, 0], [10, 20, 3, 1], [1, 30, 4, 0]],
+    )
+    first, second, today, sparse = result["customers"]
+    assert (
+        first["last_visit"] == "2026-02-14" and first["mean_interval_days"] == "10.0000"
+    )
+    assert first["previous_activity"] == "inactive" and not first["inactive"]
+    assert first["overdue_index"] == 75 and first["intervention"] == "check_service"
+    assert second["overdue_index"] == 70 and second["intervention"] == "observe"
+    assert today["overdue_index"] == 0
+    assert (
+        sparse["overdue_index"] is sparse["mean_interval_days"] is None
+        and sparse["inactive"]
+    )
+    metrics = result["retention_holdout"]
+    assert metrics["base_rate"] == "0.6667" and metrics["recall"] == "0.5000"
+    assert metrics["cohorts"]["three"]["base_rate"] == "0.5000"
+    assert metrics["cohorts"]["three"]["precision"] == "1.0000"
+    assert metrics["cohorts"]["four_plus"]["precision"] is None
+    assert metrics["cohorts"]["four_plus"]["recall"] == "0.0000"
+
+
+def test_tied_rank_and_return_reclassification_are_order_independent():
+    rows = [
+        dict(id=i, frequency=2, monetary=str(value), recency_days=1)
+        for i, value in enumerate([10, 20, 20, 40, 50])
+    ]
+    before = report(customers=rows)["customers"]
+    assert [c["rfm"] for c in before] == ["331", "333", "333", "334", "335"]
+    assert before[-1]["segment"] == "repeat_above_median_spend"
+    rows[-1]["monetary"] = "5"
+    after = report(customers=rows[::-1])["customers"]
+    assert after[0]["rfm"] == "331" and after[0]["segment"] == "repeat"
+    assert after[1]["rfm"] == "335"
+    assert after[2]["rfm"] == after[3]["rfm"]
+    assert all(c["rfm"] is None for c in report(customers=rows[:4])["customers"])
+
+
+def test_planning_suppresses_immature_skus_and_pending_orders():
+    item = dict(
+        variant_id="x",
+        unit_code="EA",
+        units_30d="30",
+        squares="30",
+        available="1",
+        price=None,
+        unit_cost=None,
+    )
+    immature, pending, excess = report(
+        days=history([1] * 45),
+        stock=[
+            item | {"observed_days": 29},
+            item
+            | {
+                "observed_days": 30,
+                "pending_orders": 1,
+                "pending_units": "20",
+                "late_units": "20",
+            },
+            item | {"observed_days": 30, "available": "90"},
+        ],
+    )["stock"]
+    assert (
+        immature["velocity"]
+        is immature["days_of_cover"]
+        is immature["suggested_units"]
+        is None
+    )
+    assert (
+        pending["velocity"] == "1.0000"
+        and pending["lead_days"] == 7
+        and pending["lead_observations"] == 0
+    )
+    assert pending["review_reorder"] and pending["suggested_units"] is None
+    assert pending["late_units"] == "20"
+    assert excess["overstock"] and excess["excess_days"] == "30.0000"
+
+
+def test_channel_denominators_and_incompatible_currency_hold():
+    base = dict(
+        channel="web",
+        campaign="TEST",
+        views=40,
+        carts=20,
+        requested=15,
+        orders=10,
+        accepted=10,
+        revenue="1200",
+        cost="500",
+        spend="300",
+    )
+    good, bad, conflict = report(
+        channels=[base, base | {"requested": 21}, base | {"currency_conflicts": 1}]
+    )["channels"]
+    assert (
+        good["cart_to_request_pct"] == "75.0000"
+        and good["request_to_sale_pct"] == "66.6667"
+    )
+    assert good["contribution"] == "400"
+    assert (
+        bad["budget_review"] == "collect_evidence"
+        and bad["cart_to_request_pct"] is None
+    )
+    assert conflict["roi_pct"] is conflict["contribution"] is conflict["roas"] is None
+    assert conflict["budget_review"] == "verify_cost_and_spend"
+
+
+def test_replenishment_alert_uses_supplier_lead_buffer_and_inclusive_threshold():
+    item = dict(
+        variant_id="x",
+        unit_code="EA",
+        available="9",
+        observed_days=30,
+        units_30d="30",
+        squares="30",
+        price=None,
+        unit_cost=None,
+        deliveries=2,
+    )
+    result = report(
+        stock=[
+            item | {"lead_days": 9, "pending_orders": 1},
+            item | {"lead_days": 8},
+            item | {"lead_days": 6, "squares": "60"},
+            item | {"lead_days": 2, "available": "5"},
+        ]
+    )
+    assert [r["at_reorder_point"] for r in result["stock"]] == [
+        True,
+        False,
+        True,
+        False,
+    ]
+    assert [r["review_reorder"] for r in result["stock"]] == [True, False, True, True]
+    assert [r["suggested_units"] for r in result["stock"]] == [None, "0", "7", "0"]
+    assert "Review 3 variants" in result["recommendation"]
+
+
+def test_buyer_movement_recalculates_each_period_without_future_peers():
+    prior = [
+        dict(id=i, frequency=2, monetary=str(v), recency_days=1)
+        for i, v in enumerate([10, 20, 20, 40, 50])
+    ]
+    current = [r | {"recency_days": 61} for r in prior]
+    current[4].update(monetary="5", frequency=3, recency_days=1)
+    current.append(dict(id=6, frequency=1, monetary="100", recency_days=1))
+    result = report(
+        customers=current[::-1], prior_customers=prior, buyer_cutoff="2026-01-01"
+    )
+    rows = {r["id"]: r for r in result["customers"]}
+    assert rows["6"]["previous"] is None
+    assert rows["4"]["previous"]["rfm"] == "335"
+    assert rows["4"]["rfm"][-1] == "1"
+    assert rows["4"]["previous"]["segment"] == "repeat_above_median_spend"
+    assert rows["4"]["segment"] == "repeat"
+    assert rows["0"]["previous_activity"] == "active" and rows["0"]["inactive"]
+    movement = result["buyer_movement"]
+    assert movement["previous_buyers"] == 5 and movement["current_buyers"] == 6
+    assert sum(g["count"] for g in movement["groups"]) == 6
+    assert {"previous": "repeat", "current": "inactive", "count": 3} in movement[
+        "groups"
+    ]
+
+
+def test_sparse_prior_peers_and_unpurchased_records_are_distinct_from_new():
+    rows = [dict(id=i, frequency=1, monetary="20", recency_days=0) for i in range(6)]
+    prior = rows[:4] + [dict(id=4, frequency=0, monetary="0", recency_days=None)]
+    result = report(customers=rows, prior_customers=prior, buyer_cutoff="2026-01-01")
+    customers = result["customers"]
+    assert all(r["rfm"] == "333" for r in customers)
+    assert all(r["previous"]["rfm"] is None for r in customers[:5])
+    assert customers[4]["previous"]["segment"] == "no_purchase"
+    assert customers[5]["previous"] is None

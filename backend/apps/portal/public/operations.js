@@ -14,7 +14,8 @@ const activities = {
   online:{settings:"Store settings",online_orders:"Review orders",campaigns:"Campaigns and conversions",watch:"Provider reconciliation and reversals",unsettled:"Unmatched payments",settlements:"Reconcile statement"},
   purchasing:{supplier_create:"Add supplier",supplier_edit:"Edit supplier and terms",order_create:"Create purchase order",orders:"Review and approve orders",purchase_return:"Return goods to supplier"},
   customers:{customer_create:"Add customer",customer_edit:"Customer history and loyalty"},
-  inventory:{stocktake:"Count a lot",transfer:"Transfer between warehouses",adjustment:"Adjust stock",counts:"Count history"},
+  branch:{propose_count:"Submit physical count",branch_transfer:"Transfer between warehouses",branch_history:"My counts and transfers",propose_product:"Propose product",my_products:"My product requests"},
+  inventory:{stocktake:"Count a lot",proposals:"Review manager counts",catalogue_edit:"Edit product and price",product_requests:"Review new products",transfer:"Transfer between warehouses",adjustment:"Adjust stock",counts:"Count history",movements:"Movement history"},
   team:{invite:"Invite employee",invite_cancel:"Review invitations",member_edit:"Employee permissions",branch_create:"Add branch",branch_edit:"Edit branch",permissions:"Role permissions"},
   invoices:{sales:"All invoices",receivables:"Outstanding balances",refunds:"Refunds due"},
   reports:{statements:"Income and balance sheet",trial:"Trial balance",cash:"Cash and settlement movements",journals:"Journal entries"}
@@ -23,7 +24,7 @@ const activities = {
 function operationsPanel(save,error) {
   const menu = byId("operation"), content = byId("operation-content");
   const check = byId("operation-check"), confirm = byId("operation-confirm");
-  let options, pending, generation = 0;
+  let options, pending, generation = 0, purchaseSku = "";
   const value = node => node.value.trim();
   const heading = (parent,text) => parent.append(element("strong",text));
   const note = (parent,text) => parent.append(element("small",text));
@@ -104,6 +105,16 @@ function operationsPanel(save,error) {
     return {route:pending.action.startsWith("shop/") ? pending.action : "operations/" + pending.action,data:{...pending.read(),confirmed:true}};
   }
   const success = result => {
+    if (result.action==="propose_product") return result.sku+say(" submitted for owner review."," imetumwa kwa mmiliki ili ikaguliwe.");
+    if (result.action==="review_product") return result.sku+(result.decision==="approve"
+      ? say(" is active. Receive stock separately."," imewezeshwa. Pokea bidhaa kando.")
+      : say(" was rejected."," imekataliwa."));
+    if (result.action==="propose_count") return say("Count submitted for review. Stock unchanged.","Hesabu imetumwa kukaguliwa. Idadi haijabadilika.");
+    if (result.action==="branch_transfer") return say("Stock transferred","Bidhaa zimehamishwa")+" · "+result.operation_id;
+    if (result.action==="review_count") return result.decision==="reject"
+      ? say("Count rejected. Stock unchanged.","Hesabu imekataliwa. Idadi haijabadilika.")
+      : say("Count approved · Variance ","Hesabu imeidhinishwa · Tofauti ")+decimal(result.variance);
+    if (result.action==="catalogue_edit") return say("Catalogue updated","Katalogi imesasishwa")+" · "+result.sku;
     if (result.action==="shop_reverse") return "Verified reversal recorded";
     if (result.action==="shop_settlements") return result.matched+" matched"+(result.exceptions.length ? " · Rows "+result.exceptions.join(", ") : "");
     if (result.action==="shop_fulfil") return "Order "+result.state+(result.receipt_number ? " · Sale "+result.receipt_number : "");
@@ -141,27 +152,43 @@ function operationsPanel(save,error) {
   // searches, removed controls, previous activities and previous tenants.
   function finder(parent,resource,title,label,choose,params={},standalone=true) {
     const area = box(parent), ticket = generation;
-    const search = control(area,"Find " + title.toLowerCase(),resource+"-search","search","",false);
+    const search = control(area,"Find " + title.toLowerCase(),resource+"-search","search",resource==="variants" ? purchaseSku : "",false);
     search.maxLength = 128;
-    const find = button(area,"Find",() => load());
+    const find = button(area,ui("Find"),() => load());
     const list = select(area,title,resource,{"":"Choose…"});
     list.required = standalone;
-    const more = button(area,"More results",() => load(true));
+    const more = button(area,say("More results","Matokeo zaidi"),() => load(true));
     const status = element("small","");
     status.setAttribute("role","status");
     area.append(status);
     const detail = box(parent);
     let seq = 0, rows = [], term;
+    function clearMatches() {
+      if (standalone) reset();
+      rows = [];
+      list.replaceChildren(new Option(ui("Choose…"),""));
+      detail.replaceChildren();
+    }
+    search.oninput=()=>{
+      seq++;
+      more.hidden=true;
+      // Keep an explicitly selected record and any unsaved draft until
+      // the operator requests another search. Retire unselected matches.
+      if (standalone && list.value) {
+        status.textContent=say("Current selection retained. Searching again clears its form.",
+          "Chaguo la sasa limehifadhiwa. Utafutaji mpya utafuta taarifa za fomu.");
+      } else {
+        clearMatches();
+        status.textContent=say("Press Find to search.","Bonyeza Tafuta ili kutafuta.");
+      }
+    };
     async function load(append=false) {
       const request = ++seq;
       more.hidden = true;
-      status.textContent = "Searching…";
+      status.textContent = say("Searching…","Tunatafuta…");
       if (!append) {
-        if (standalone) reset();
+        clearMatches();
         term = value(search);
-        rows = [];
-        list.replaceChildren(new Option("Choose…",""));
-        detail.replaceChildren();
       }
       try {
         const data = await register(resource,{...params,search:term,offset:rows.length});
@@ -171,10 +198,14 @@ function operationsPanel(save,error) {
           list.add(new Option(label(row),row.id || row.principal_id));
         }
         more.hidden = !data.has_more;
-        status.textContent = rows.length ? rows.length + (data.has_more ? "+ matches" : " found") : "No matches.";
+        status.textContent = rows.length ? rows.length + (data.has_more ? say("+ matches","+ zimepatikana") : say(" found"," zimepatikana")) : say("No matches.","Hakuna matokeo.");
         if (rows[0]?.total_due != null) status.textContent += " · To collect "+money(rows[0].total_due)+" · To refund "+money(rows[0].total_refund);
       } catch(e) {
-        if (ticket === generation && request === seq) status.textContent = failure(e.message);
+        if (ticket !== generation || request !== seq || !area.isConnected) return;
+        more.hidden=!append;
+        status.textContent = ["400","403","409"].includes(e.message) ? failure(e.message) :
+          append ? say("Retry More results.","Jaribu Matokeo zaidi tena.") :
+            say("Search unavailable. Press Find to retry.","Utafutaji haupatikani. Bonyeza Tafuta ili ujaribu tena.");
       }
     }
     search.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); find.click(); } };
@@ -186,6 +217,121 @@ function operationsPanel(save,error) {
     };
     load();
     return list;
+  }
+  function proposeProduct(area,branch) {
+    heading(area,branch.name+" · "+branch.code+" · "+options.currency);
+    note(area,say("The owner must approve this product before it becomes available. No stock will be received.",
+      "Mmiliki lazima aidhinishe bidhaa kabla haijapatikana. Hakuna bidhaa zitakazopokelewa."));
+    const name=control(area,"Product name","name");
+    const variant=control(area,"Variant","variant");
+    const sku=control(area,"SKU","sku");
+    const unit=select(area,"Unit","unit",Object.fromEntries(["EA","DOZ","G","KG","MG","ML","L","MM","CM","M","MIN","H"].map(code=>[code,code])));
+    const price=amount(area,"Price per unit","price");
+    const cost=amount(area,"Cost per unit","cost");
+    for (const field of [price,cost]) field.pattern="[0-9]{1,14}([.][0-9]{1,4})?";
+    name.maxLength=variant.maxLength=200;
+    sku.maxLength=80;
+    const supplier=control(area,"Supplier code","supplier-code");
+    supplier.maxLength=80;
+    const createSupplier=control(area,"Create a new supplier","create-supplier","checkbox",false,false);
+    const supplierName=control(area,"Supplier name","supplier-name");
+    const lead=control(area,"Lead time in days","lead","number");
+    const terms=control(area,"Payment term in days","terms","number");
+    for (const field of [lead,terms]) { field.min=0; field.max=365; }
+    const warehouse=control(area,"Warehouse code","warehouse-code");
+    warehouse.maxLength=64;
+    const createWarehouse=control(area,"Create a new warehouse","create-warehouse","checkbox",false,false);
+    const warehouseName=control(area,"Warehouse name","warehouse-name");
+    supplierName.maxLength=warehouseName.maxLength=200;
+    function conditional(toggle,fields) {
+      toggle.onchange=()=>{
+        for (const field of fields) field.disabled=field.parentElement.hidden=!toggle.checked;
+      };
+      toggle.onchange();
+    }
+    conditional(createSupplier,[supplierName,lead,terms]);
+    conditional(createWarehouse,[warehouseName]);
+    note(area,say("Use existing codes unless you select creation. The warehouse must belong to this branch.",
+      "Tumia misimbo iliyopo isipokuwa ukichagua kuunda rekodi mpya. Ghala lazima liwe la tawi hili."));
+    prepare("propose_product","Send for review",()=>({
+      branch_id:branch.id,name:value(name),variant:value(variant),sku:value(sku).toUpperCase(),
+      unit_code:unit.value,price:value(price),acquisition_cost:value(cost),
+      supplier_code:value(supplier).toUpperCase(),warehouse_code:value(warehouse).toUpperCase(),
+      ...(createSupplier.checked ? {supplier_name:value(supplierName),expected_lead_days:value(lead),payment_term_days:value(terms)} : {}),
+      ...(createWarehouse.checked ? {warehouse_name:value(warehouseName)} : {})
+    }));
+  }
+
+  async function existingProduct(area,sku) {
+    const ticket=generation;
+    try {
+      const {items}=await register("sku",{search:sku});
+      if (ticket!==generation || !area.isConnected || !items.length) return;
+      const item=items[0];
+      const detail=element("details","");
+      detail.append(element("summary",say("View existing product · ","Ona bidhaa iliyopo · ")+item.sku));
+      heading(detail,[item.name,item.variant,item.unit_code].join(" · "));
+      note(detail,say("Product status · ","Hali ya bidhaa · ")+item.product_status);
+      note(detail,say("Variant status · ","Hali ya aina · ")+item.status);
+      note(detail,item.id);
+      area.append(detail);
+    } catch {
+      if (ticket===generation && area.isConnected) note(area,say("Unable to verify this SKU. Reopen to retry.",
+        "Imeshindikana kuhakiki SKU hii. Fungua tena ili ujaribu."));
+    }
+  }
+  function productRequest(area,row) {
+    heading(area,[row.name,row.variant,row.sku,row.unit_code].join(" · "));
+    note(area,[row.branch,row.branch_code,row.requested_at,row.actor_id].join(" · "));
+    note(area,ui("Price per unit")+" · "+options.currency+" "+row.price);
+    if (row.acquisition_cost!=null) note(area,ui("Cost per unit")+" · "+options.currency+" "+row.acquisition_cost);
+    note(area,[ui("Supplier code"),row.supplier_code,row.supplier_name || say("Use existing supplier","Tumia msambazaji aliyepo")].join(" · "));
+    if (row.supplier_name) {
+      note(area,ui("Lead time in days")+" · "+row.expected_lead_days);
+      note(area,ui("Payment term in days")+" · "+row.payment_term_days);
+    }
+    note(area,[ui("Warehouse code"),row.warehouse_code,row.warehouse_name || say("Use existing warehouse","Tumia ghala lililopo")].join(" · "));
+    if (row.decision) {
+      heading(area,row.decision==="approve" ? say("Approved","Imeidhinishwa") : say("Rejected","Imekataliwa"));
+      return note(area,row.reason);
+    }
+    if (menu.value==="my_products") return note(area,say("Awaiting owner review","Inasubiri ukaguzi wa mmiliki"));
+    existingProduct(box(area),row.sku);
+    const choices={"":ui("Choose…"),reject:say("Reject request","Kataa ombi")};
+    if (row.eligible) choices.approve=say("Approve and activate","Idhinisha na wezesha");
+    else note(area,say("The manager no longer has this assignment. Reject this request.",
+      "Meneja hayupo tena kwenye tawi hili. Kataa ombi hili."));
+    const decision=select(area,"Decision","decision",choices);
+    const reason=control(area,"Review reason","reason");
+    reason.maxLength=500;
+    decision.onchange=()=>{
+      reset();
+      if (decision.value) prepare("review_product",choices[decision.value],()=>({
+        catalogue_request_id:row.id,decision:decision.value,reason:value(reason)
+      }),decision.value==="approve" ?
+        "I approve this product, supplier and warehouse. The product may appear in a published shop when stocked." : undefined);
+    };
+  }
+  function editProduct(parent,row) {
+    heading(parent,row.sku+" · "+row.unit_code+" · "+options.currency);
+    note(parent,say("The product name applies to all sizes. The price and cost apply to this SKU only.",
+      "Jina la bidhaa linahusu ukubwa wote. Bei na gharama zinahusu SKU hii pekee."));
+    const name = control(parent,"Product name","product","text",row.name);
+    const variant = control(parent,"Variant","variant","text",row.variant);
+    name.maxLength = variant.maxLength = 200;
+    const price = amount(parent,"Price per unit","price",row.selling_price);
+    const cost = amount(parent,"Acquisition cost per unit (optional)","cost",row.acquisition_cost);
+    cost.required = false;
+    note(parent,say("A blank cost means unknown. This does not revalue stock or change old receipts.",
+      "Gharama iliyo wazi haijulikani. Hii haibadili thamani ya bidhaa zilizopo wala risiti za awali."));
+    for (const field of [price,cost]) field.pattern = "[0-9]{1,14}([.][0-9]{1,4})?";
+    const reason = control(parent,"Reason for change","reason");
+    reason.maxLength = 500;
+    prepare("catalogue_edit","Save catalogue changes",()=>({
+      name:value(name),variant:value(variant),selling_price:value(price),
+      acquisition_cost:value(cost)||null,reason:value(reason),variant_id:row.id,
+      product_version:row.product_version,variant_version:row.variant_version,expected_revision:row.revision
+    }),"I reviewed the changes. They apply immediately, including to published offers.");
   }
   const supplierName = s => s.name + " · " + s.code;
   function supplier(parent,row) {
@@ -208,8 +354,9 @@ function operationsPanel(save,error) {
     return select(parent,title,id,{"":"Choose…",...Object.fromEntries(options.warehouses.filter(w => w.id !== exclude).map(w => [w.id,w.name]))});
   }
   function draft(parent,s) {
-    if (!s.is_active || !s.purchasing_enabled) return note(parent,"Enable purchasing for this supplier first.");
-    note(parent,supplierName(s) + " · " + s.payment_term_days + " days to pay · " + s.expected_lead_days + " days lead time");
+    if (!s.is_active || !s.purchasing_enabled) return note(parent,say("Enable purchasing for this supplier first.","Ruhusu ununuzi kwa msambazaji huyu kwanza."));
+    note(parent,supplierName(s) + " · " + s.payment_term_days + say(" days to pay · "," siku za kulipa · ") + s.expected_lead_days + say(" days lead time"," siku za kusubiri"));
+    if (!options.warehouses.length) return note(parent,say("Add an active warehouse before drafting an order.","Ongeza ghala linalotumika kabla ya kuandaa agizo."));
     const warehouse = warehouses(parent,"Destination","warehouse");
     const date = control(parent,"Expected delivery","delivery","date");
     const lines = new Map(), basket = box(parent);
@@ -221,24 +368,48 @@ function operationsPanel(save,error) {
       for (const [id,row] of lines) {
         total += (scaled(value(row.qty),6)*scaled(value(row.price),4)+divisor/2n)/divisor;
         note(basket,row.sku + " · " + value(row.qty) + " × " + money(value(row.price)));
-        button(basket,"Remove " + row.sku,() => { lines.delete(id); render(); });
+        button(basket,say("Remove ","Ondoa ") + row.sku,() => {
+          lines.delete(id);
+          render();
+          variants.focus();
+        });
       }
-      heading(basket,"Order total " + money(fixed(total,options.scale)));
+      heading(basket,say("Order total ","Jumla ya agizo ") + money(fixed(total,options.scale)));
     }
-    finder(parent,"variants","Product",r => r.sku+" · "+r.name+" · "+r.variant,(part,r) => {
-      const qty = amount(part,"Quantity (" + r.unit_code + ")","quantity","1");
+    const variants=finder(parent,"variants","Product",r => r.sku+" · "+r.name+" · "+r.variant,(part,r) => {
+      const qty = amount(part,ui("Quantity")+" (" + r.unit_code + ")","quantity","1");
       const price = amount(part,"Unit cost","cost");
       qty.required = price.required = false;
-      button(part,"Add line",() => {
+      for (const field of [qty,price]) field.oninput=()=>{
+        field.removeAttribute("aria-invalid");
+        field.removeAttribute("aria-describedby");
+        error.textContent="";
+      };
+      button(part,say("Add line","Ongeza mstari"),() => {
+        confirm.checked=false;
+        if (lines.has(r.id) || lines.size>=100) {
+          error.textContent=say("Remove a duplicate or start another order after 100 lines.","Ondoa bidhaa iliyorudiwa au anza agizo jipya baada ya mistari 100.");
+          return;
+        }
+        let field=qty;
         try {
-          if (lines.has(r.id) || lines.size>=100) { error.textContent="Remove a duplicate or start another order after 100 lines."; return; }
           if (!scaled(value(qty),6)) throw new Error("number");
+          field=price;
           scaled(value(price),4);
-          lines.set(r.id,{sku:r.sku,qty,price});
-          error.textContent="";
-          render();
-          part.replaceChildren();
-        } catch(e) { error.textContent=failure(e.message); }
+        } catch {
+          error.textContent=field===qty ? say("Enter a positive quantity.","Weka kiasi zaidi ya sifuri.") :
+            say("Enter a nonnegative unit cost with up to four decimal places.","Weka gharama ya kipimo isiyopungua sifuri yenye hadi desimali nne.");
+          field.setAttribute("aria-invalid","true");
+          field.setAttribute("aria-describedby","task-error");
+          field.focus();
+          return;
+        }
+        lines.set(r.id,{sku:r.sku,qty,price});
+        error.textContent="";
+        render();
+        part.replaceChildren();
+        variants.value="";
+        variants.focus();
       });
     },{},false);
     prepare("order_create","Save draft",() => {
@@ -286,15 +457,70 @@ function operationsPanel(save,error) {
     const s = String(n).padStart(digits+1,"0");
     return s.slice(0,-digits)+"."+s.slice(-digits);
   }
+  function movementDetails(area,row) {
+    heading(area,row.time+" · "+row.timezone);
+    note(area,say("Operation ","Operesheni ")+row.id);
+    note(area,say("Operator ","Mtendaji ")+row.actor);
+    note(area,say("Reason · ","Sababu · ")+(row.reason || "—"));
+    for (const leg of row.legs) {
+      const line=box(area);
+      heading(line,leg.warehouse+" ("+leg.code+") · "+decimal(leg.quantity)+" "+leg.unit);
+      note(line,[leg.type,leg.sku,leg.lot].filter(Boolean).join(" · "));
+      note(line,say("Reserved change ","Badiliko la zilizotengwa ")+decimal(leg.reserved)+" "+leg.unit+
+        say(" · Balance version "," · Toleo la salio ")+leg.version);
+      note(line,leg.id);
+    }
+  }
+  function branchRecord(area,row) {
+    heading(area,[row.sku,row.lot_code,row.warehouse,row.destination].filter(Boolean).join(" · "));
+    note(area,row.recorded_at+" · "+row.actor_id);
+    note(area,row.reason);
+    if (row.counted!=null) {
+      heading(area,say("Expected ","Ilitarajiwa ")+decimal(row.expected_on_hand)+
+        say(" · Counted "," · Iliyohesabiwa ")+decimal(row.counted)+
+        say(" · Variance "," · Tofauti ")+decimal(row.variance)+" "+row.unit_code);
+      if (row.decision) {
+        note(area,(row.decision==="approve"?say("Approved","Imeidhinishwa"):say("Rejected","Imekataliwa"))+" · "+row.reviewer);
+        note(area,row.review_reason);
+      } else {
+        note(area,row.stale ? say("Stock changed. Reject this count and request a recount.",
+          "Idadi imebadilika. Kataa hesabu hii na uombe ihesabiwe tena.") : say("Awaiting review","Inasubiri ukaguzi"));
+        if (menu.value!=="proposals") return;
+        const decisions={"":ui("Choose…"),reject:say("Reject count","Kataa hesabu")};
+        if (!row.stale) decisions.approve=say("Approve and post variance","Idhinisha na rekodi tofauti");
+        const decision=select(area,"Decision","decision",decisions);
+        const fields=box(area);
+        decision.onchange=()=>{
+          reset();
+          fields.replaceChildren();
+          if (!decision.value) return;
+          const increase=decision.value==="approve" && !row.variance.startsWith("-") && scaled(row.variance,6)>0n;
+          const cost=increase && amount(fields,"Cost per additional unit","cost");
+          const reason=control(fields,"Review reason","reason");
+          reason.maxLength=1000;
+          prepare("review_count",decisions[decision.value],()=>({
+            proposal_id:row.id,decision:decision.value,unit_cost:cost ? value(cost) : null,reason:value(reason)
+          }));
+        };
+      }
+    }
+    for (const leg of row.legs || []) {
+      heading(area,leg.warehouse+" ("+leg.code+") · "+decimal(leg.quantity)+" "+row.unit_code);
+      note(area,leg.id);
+    }
+    if (row.operation_id) note(area,say("Operation ","Operesheni ")+row.operation_id);
+  }
+
   function stock(parent) {
     const warehouse = warehouses(parent,"Source warehouse","warehouse");
     const part = box(parent);
     warehouse.onchange = () => {
       part.replaceChildren();
       reset();
-      if (warehouse.value) finder(part,"stock","Product or lot",r => [r.sku,r.name,r.lot_code].join(" · "),(area,row) => {
-        heading(area,"On hand "+decimal(row.on_hand)+" "+row.unit_code+" · Reserved "+decimal(row.reserved));
-        const transfer = menu.value==="transfer", count = menu.value==="stocktake";
+      if (warehouse.value) finder(part,managesStock() ? "branch_stock" : "stock","Product or lot",r => [r.sku,r.name,r.lot_code].join(" · "),(area,row) => {
+        heading(area,say("On hand ","Zilizopo ")+decimal(row.on_hand)+" "+row.unit_code+say(" · Reserved "," · Zilizotengwa ")+decimal(row.reserved));
+        const proposal = menu.value==="propose_count";
+        const transfer = ["transfer","branch_transfer"].includes(menu.value), count = proposal || menu.value==="stocktake";
         const dest = transfer && warehouses(area,"Destination warehouse","destination",warehouse.value);
         const direction = menu.value==="adjustment" && select(area,"Direction","direction",{decrease:"Decrease",increase:"Increase"});
         const qty = amount(area,count ? "Physical count including reserved units" : "Quantity","quantity");
@@ -309,21 +535,23 @@ function operationsPanel(save,error) {
           if (count && qty.value) {
             try {
               const delta = scaled(value(qty),6)-scaled(row.on_hand,6);
-              preview.textContent = "Variance "+decimal(fixed(delta))+" "+row.unit_code;
+              preview.textContent = say("Variance ","Tofauti ")+decimal(fixed(delta))+" "+row.unit_code;
               increase = delta>0n;
             } catch { preview.textContent=failure("number"); }
           }
-          cost.disabled = cost.parentElement.hidden = !increase;
+          cost.disabled = cost.parentElement.hidden = proposal || !increase;
         }
         change();
         qty.oninput = qty.onchange = change;
         if (direction) direction.onchange = change;
-        prepare(menu.value,count ? "Post verified count" : transfer ? "Transfer stock" : "Post adjustment",() => {
+        prepare(menu.value,proposal ? "Submit physical count" : count ? "Post verified count" : transfer ? "Transfer stock" : "Post adjustment",() => {
           const data = {warehouse_id:warehouse.value,lot_id:row.id,expected_on_hand:row.on_hand,reason:value(reason)};
+          if (managesStock()) data.balance_version=row.balance_version;
+          if (proposal) return {...data,counted:value(qty)};
           if (transfer) return {...data,destination_warehouse_id:dest.value,quantity:value(qty)};
           data.unit_cost = cost.disabled ? null : value(cost);
           return count ? {...data,counted:value(qty)} : {...data,direction:direction.value,quantity:value(qty)};
-        },count ? "I verified the count and authorize the variance as a stock adjustment." : undefined);
+        },proposal ? "Submit for independent review. Stock will not change yet." : count ? "I verified the count and authorize the variance as a stock adjustment." : undefined);
       },{target:warehouse.value});
     };
   }
@@ -419,11 +647,37 @@ function operationsPanel(save,error) {
         "Employee",r => (r.email || r.principal_id)+" · "+r.role_code+" · "+r.status,(p,r) => team(p,r,branches));
     });
   }
+  // Browser print shortcuts never include the workspace. Only expose a copy
+  // while the selected document still agrees with fresh authorized reads.
+  function printButton(parent,label,documentNode,verify) {
+    const ticket = generation, snapshot = report, org = business.value;
+    const name = business.selectedOptions[0].text;
+    const print = button(parent,label,() => {
+      print.disabled = true;
+      error.textContent = "";
+      guard(parent,async () => {
+        const memberships = await api("organizations/");
+        if (ticket!==generation || !documentNode.isConnected) return;
+        if (!memberships.some(m=>m.organization_id===org && m.display_name===name)) throw new Error("409");
+        const matches = await verify();
+        if (ticket!==generation || snapshot!==report || !documentNode.isConnected ||
+            !byId("retail").open || business.value!==org || document.hidden) return;
+        if (!deadline || Date.now()>=deadline) return lockScreen();
+        if (!matches) throw new Error("409");
+        const copy = documentNode.cloneNode(true);
+        copy.id = "verified-print";
+        document.body.append(copy);
+        try { window.print(); } finally { copy.remove(); }
+      }).finally(()=>{ print.disabled = false; });
+    });
+    return print;
+  }
   function sale(parent,row) {
     const path = root()+"sales/";
     guard(parent,async () => {
-      const [lines,entries,returns] = await Promise.all(["lines","payments","returns"].map(r =>
+      const details = () => Promise.all(["lines","payments","returns"].map(r =>
         pages(path+r+"/?sale_id="+row.id)));
+      const [lines,entries,returns] = await details();
       if (!parent.isConnected) return;
       const sum = (rows,key) => rows.reduce((n,r) => n+scaled(r[key],2),0n);
       if (sum(entries.filter(e => e.entry_type==="payment"),"amount")!==scaled(row.paid,2) ||
@@ -453,7 +707,13 @@ function operationsPanel(save,error) {
         if (left>0n) refundable[entry.id] = entry.method+" · "+money(fixed(left,2))+" · "+(entry.external_reference || entry.id.slice(0,8));
       }
       note(statement,"Commercial record only. No fiscal certification.");
-      button(parent,"Print invoice",() => window.print());
+      printButton(parent,"Print invoice",statement,async () => {
+        const {items} = await register("sales",{search:row.number});
+        const fresh = items.find(item=>item.id===row.id);
+        // Register totals cover the search result, not the selected invoice.
+        return fresh && Object.keys(row).every(k=>["total_due","total_refund"].includes(k) || fresh[k]===row[k])
+          && JSON.stringify(await details())===JSON.stringify([lines,entries,returns]);
+      });
       fiscalPreview(parent,row.id);
       const choices = {"":"Review only"};
       if (scaled(row.due,2)) choices.payment="Record payment";
@@ -524,7 +784,8 @@ function operationsPanel(save,error) {
     const run = button(parent,"Show report",render);
     const result = box(parent);
     let sequence=0;
-    function invalidate() { sequence++; result.replaceChildren(); }
+    const printArea = box(parent);
+    function invalidate() { sequence++; result.replaceChildren(); printArea.replaceChildren(); }
     from.oninput = through.oninput = invalidate;
     function render() {
       invalidate();
@@ -536,7 +797,8 @@ function operationsPanel(save,error) {
       }
       run.disabled=true;
       guard(parent,async () => {
-        const {items} = await register("statements",{from_day:from.value,through_day:through.value});
+        const range = {from_day:from.value,through_day:through.value};
+        const {items} = await register("statements",range);
         if (!parent.isConnected || ticket!==sequence) return;
         if (!items.length) return note(result,"No accounting books enabled. An owner must choose a cutover first.");
         result.classList.add("printable");
@@ -584,10 +846,13 @@ function operationsPanel(save,error) {
         }
         heading(result,debit===credit && totals.asset===totals.liability+totals.equity+earnings
           ? "Ledger balances agree" : "Discrepancy · Pause posting and reconcile the journal");
+        printButton(printArea,"Print report",result,async () => {
+          const fresh = await register("statements",range);
+          return ticket===sequence && JSON.stringify(fresh.items)===JSON.stringify(items);
+        });
       }).finally(() => { run.disabled=false; });
     }
     render();
-    button(parent,"Print report",() => { if (result.childElementCount) window.print(); });
   }
   function scaledSigned(text) {
     return (text.startsWith("-") ? -1n : 1n)*scaled(text.replace(/^-/,""),6);
@@ -827,6 +1092,11 @@ function operationsPanel(save,error) {
     const part = box(content), mode = menu.value;
     if (Object.hasOwn(activities.online,mode)) return storefront(part,mode==="online_orders" ? "orders" : mode);
     switch (mode) {
+      case "propose_product": return finder(part,"catalogue_branches","Branch",r=>r.name+" · "+r.code,proposeProduct);
+      case "my_products": case "product_requests": return finder(part,mode,"Product request",
+        r=>[r.sku,r.name,r.branch,r.decision ? say("Reviewed","Imekaguliwa") : say("Pending","Inasubiri")].join(" · "),productRequest);
+      case "catalogue_edit": return finder(part,"catalogue","Product",r =>
+        [r.sku,r.name,r.variant].join(" · "),editProduct);
       case "supplier_create": return supplier(part);
       case "supplier_edit": return finder(part,"suppliers","Supplier",supplierName,supplier);
       case "order_create": return finder(part,"suppliers","Supplier",supplierName,draft);
@@ -834,10 +1104,24 @@ function operationsPanel(save,error) {
       case "purchase_return": return finder(part,"deliveries","Delivery",r => [r.delivery_reference,r.sku,r.supplier,r.lot_code].join(" · "),purchaseReturn);
       case "customer_create": return customer(part);
       case "customer_edit": return finder(part,"customers","Customer",r => [r.display_name,r.external_reference || r.id.slice(0,8),r.enrolled ? "Member" : "Guest"].join(" · "),customer);
+      case "movements": return finder(part,"movements","Movement",r =>
+        [r.time,r.type,r.legs[0].sku,r.legs.map(leg=>leg.code).join(" → ")].join(" · "),movementDetails);
       case "counts": return finder(part,"counts","Count",r => [r.counted_at.slice(0,10),r.warehouse,r.sku,r.lot_code].join(" · "),(area,r) => {
         heading(area,"Counted "+decimal(r.counted)+" · Variance "+decimal(r.variance));
-        note(area,"Operator "+r.actor_id.slice(0,8)+" · "+(r.operation_id ? "Movement "+r.operation_id.slice(0,8) : "No movement"));
+        if (!r.operation_id) return note(area,say("No movement · Operator ","Hakuna mabadiliko · Mtendaji ")+r.actor_id);
+        const details=box(area);
+        guard(details,async()=>{
+          const result=await register("movements",{search:r.operation_id});
+          if (!details.isConnected) return;
+          const row=result.items.find(item=>item.id===r.operation_id);
+          if (row) movementDetails(details,row);
+          else note(details,say("Movement unavailable.","Taarifa ya mabadiliko haipatikani."));
+        });
       });
+      case "proposals": case "branch_history": return finder(part,mode,"Stock record",r =>
+        [r.recorded_at.slice(0,10),r.warehouse,r.sku,r.lot_code,r.destination || (r.decision ?
+          say("Reviewed","Imekaguliwa") : say("Pending","Inasubiri"))].join(" · "),branchRecord);
+      case "propose_count": case "branch_transfer":
       case "stocktake": case "adjustment": case "transfer": return stock(part);
       case "branch_create": return branch(part);
       case "invite": case "invite_cancel": case "member_edit": case "branch_edit": case "permissions": return manage(part,mode);
@@ -845,12 +1129,16 @@ function operationsPanel(save,error) {
       default: return reports(part,mode);
     }
   }
-  function open(group,config) {
+  function open(group,config,sku="") {
+    purchaseSku=group==="purchasing" ? sku : "";
     options=config;
-    menu.replaceChildren(...Object.entries(activities[group]).map(([id,name]) => new Option(ui(name),id)));
+    if (group==="inventory" && managesStock()) group="branch";
+    menu.replaceChildren(...Object.entries(activities[group])
+      .filter(([id])=>id!=="product_requests" || business.selectedOptions[0]?.dataset.role==="owner").map(([id,name]) => new Option(ui(name),id)));
+    if (purchaseSku) menu.value="order_create";
     changeActivity();
   }
   menu.onchange = changeActivity;
   content.oninput = content.onchange = () => { confirm.checked=false; };
-  return {open,clear,command,success,failure};
+  return {open,clear,command,success,failure,existingProduct};
 }

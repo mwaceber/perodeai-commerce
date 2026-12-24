@@ -47,25 +47,39 @@
       <p lang="sw">Biashara yako, kwa uwazi.</p>
     </div>
     <form id="login" method="post">
-      <p class="label">Owner &amp; admin workspace</p>
+      <p class="label">Team workspace</p>
       <h1>Welcome back</h1>
       <p>Sign in to see sales, stock and accounts.</p>
       <label>Email address<input type="email" name="email" autocomplete="username" required maxlength="254"></label>
       <label>Password<input type="password" name="password" autocomplete="current-password" required maxlength="128"></label>
       <button>Sign in →</button>
+      <button type="button" id="forgot" class="quiet">Forgot password?</button>
       <button type="button" id="start-activation" class="quiet">Activate invited account</button>
     </form>
   </section>
   <form id="onboard" hidden method="post">
     <h1>Set up your business</h1>
-    <p>Retail · TZS · Dar es Salaam time</p>
+    <label>Country<select name="country_code" required>
+      <option value="TZ">Tanzania</option><option value="KE">Kenya</option><option value="UG">Uganda</option>
+      <option value="RW">Rwanda</option><option value="BI">Burundi</option><option value="ZM">Zambia</option>
+      <option value="MW">Malawi</option><option value="CD">DR Congo</option><option value="US">United States</option>
+    </select></label>
+    <label>Base currency<select name="base_currency" required>
+      <option>TZS</option><option>USD</option><option>KES</option><option>UGX</option><option>RWF</option>
+      <option>BIF</option><option>ZMW</option><option>MWK</option><option>CDF</option>
+    </select></label>
+    <label>Business time zone<input name="timezone" required list="local-zones" autocomplete="off" maxlength="100" value="Africa/Dar_es_Salaam"></label>
+    <datalist id="local-zones"></datalist>
     <label>Business name<input name="display_name" required maxlength="200"></label>
     <label>Business ID<input name="slug" pattern="[a-z0-9]+(-[a-z0-9]+)*" minlength="3" maxlength="80" placeholder="duka-moja" required></label>
     <label>First branch<input name="branch_name" value="Main Branch" maxlength="200" required></label>
+    <p id="shop-review" role="status"></p>
+    <label class="check"><input type="checkbox" id="shop-confirm" required> I reviewed the retail business, currency, time zone and first branch.</label>
     <button>Create business</button>
   </form>
+  <div id="report-loading" class="loading-blocks" hidden aria-hidden="true"><i></i><i></i><i></i></div>
   <section id="workspace" hidden>
-    <div class="top"><div><p class="label" id="day"></p><h1>Business overview</h1></div>
+    <div class="top"><div><p class="label" id="day"></p><h1 id="workspace-title">Business overview</h1></div>
       <div class="tools"><button id="refresh" class="quiet">Refresh ↻</button>
         <button data-task="checkout">New sale ↗</button></div></div>
     <div id="tasks" class="tools">
@@ -84,6 +98,12 @@
       <button id="resolve" hidden>Check previous request</button>
       <span id="outcome" role="status"></span>
     </div>
+    <section id="counter" hidden aria-labelledby="counter-title">
+      <h2 id="counter-title" tabindex="-1"></h2>
+      <p id="counter-info"></p>
+      <div id="counter-list"></div>
+      <div class="tools" id="counter-pages"></div>
+    </section>
     <div id="summary" class="summary"></div>
     <section class="history" aria-labelledby="chart-title"><h2 id="chart-title">Checkout revenue</h2><p>Last seven complete days · before later returns</p><div id="chart"></div></section>
     <aside><span class="label">Suggested next step</span><p id="action"></p></aside>
@@ -95,7 +115,7 @@
       <button data-view="lookup" aria-pressed="false">Find products</button>
     </nav>
     <section id="panel">
-      <h2 id="heading"></h2>
+      <h2 id="heading" tabindex="-1"></h2>
       <p id="context"></p>
       <form id="lookup" hidden method="post">
         <label>Product or SKU<input name="query" minlength="2" maxlength="100" required></label>
@@ -110,14 +130,47 @@
   </section>
   <noscript>Enable JavaScript to open your workspace.</noscript>
 </main>
+<dialog id="step-up" aria-labelledby="step-up-title">
+  <form method="post" id="step-up-form" autocomplete="off">
+    <h2 id="step-up-title">Confirm your identity</h2>
+    <p>Enter a fresh app code to continue your request. Cancel to return without sending it.</p>
+    <label>Six-digit authenticator code<input type="password" name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+    <p id="step-up-error" role="alert"></p>
+    <div class="tools">
+      <button id="step-up-submit">Verify</button>
+      <button id="step-up-cancel" type="button" class="quiet">Cancel</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="factor" aria-labelledby="factor-title">
+  <div class="top"><h2 id="factor-title">Account verification</h2><button type="button" class="quiet" id="factor-close">Cancel</button></div>
+  <form method="post" id="factor-form" autocomplete="off">
+    <section id="factor-setup" hidden>
+      <p>In your authenticator app, add a time-based account with this setup key. Keep it private.</p>
+      <code id="setup-key"></code>
+      <label>Setup code from email<input name="email_code" maxlength="16" minlength="16" required autocapitalize="none" spellcheck="false" disabled></label>
+    </section>
+    <label><span id="factor-label"></span><input name="code" type="password" autocomplete="one-time-code" minlength="6" maxlength="32" required></label>
+    <label class="check" id="replace-label"><input type="checkbox" name="replace"> Replace my authenticator after verification</label>
+    <button id="factor-submit">Verify</button>
+  </form>
+  <section id="factor-codes" hidden>
+    <p>Save these single-use recovery codes in a secure place. They will only appear once.</p>
+    <ul></ul>
+    <button id="factor-done">I saved my codes</button>
+  </section>
+  <p role="alert" id="factor-error"></p>
+</dialog>
 <dialog id="access" aria-labelledby="access-title">
   <div class="top"><h2 id="access-title"></h2><button id="access-close" class="quiet" type="button">Close</button></div>
   <p id="access-help"></p>
   <form method="post" id="access-form" autocomplete="off">
-    <label><span id="access-token-label"></span><input name="token" type="password" autocomplete="off" minlength="43" maxlength="43" required></label>
+    <label id="recovery-email" hidden>Email address<input type="email" name="email" autocomplete="email" maxlength="254" disabled required></label>
+    <label id="access-token"><span id="access-token-label"></span><input name="token" type="password" autocomplete="off" minlength="43" maxlength="43" required></label>
     <label id="activation-password">New password (at least 15 characters)<input type="password" name="password" autocomplete="new-password" minlength="15" maxlength="128" required></label>
     <button type="submit" id="access-submit"></button>
   </form>
+  <button id="recovery-switch" class="quiet" type="button" hidden></button>
   <p id="access-feedback" role="alert"></p>
 </dialog>
 <dialog id="retail" aria-labelledby="task-title">
@@ -125,6 +178,7 @@
   <p id="task-note"></p>
   <form id="task-form" method="dialog">
     <fieldset id="product-fields" hidden disabled>
+      <div id="existing-item" role="status"></div>
       <label>Product name<input name="name" maxlength="200" required></label>
       <div class="pair">
         <label>SKU<input name="sku" maxlength="80" required pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" placeholder="TEA-100"></label>
@@ -165,6 +219,7 @@
       <label>Delivery reference<input name="delivery_reference" required maxlength="128"></label>
       <div id="expenses"></div>
       <button type="button" class="quiet" id="add-expense">Add delivery expense</button>
+      <label class="check" id="manager-receipt" hidden><input type="checkbox" name="accepted_goods" disabled required><span>I checked the warehouse, accepted quantities, lots and delivery expenses.</span></label>
     </fieldset>
     <fieldset id="payables-fields" hidden disabled>
       <label>Show<select name="bill_status">
@@ -206,6 +261,7 @@
       <small id="customers-status" role="status"></small>
       <button type="button" class="quiet" id="customers-more" hidden>More customers</button>
       <label class="check"><input type="checkbox" name="on_account"> Invoice a named customer for later payment</label>
+      <label class="check"><input type="checkbox" name="partial"> Record part payment and leave the balance due</label>
       <div id="payments"></div>
       <button type="button" class="quiet" id="split">Split payment</button>
       <strong id="balance" role="status"></strong>

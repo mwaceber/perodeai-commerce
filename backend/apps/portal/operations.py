@@ -22,11 +22,20 @@ class RegisterQuery(s.Serializer):
         choices=[
             "suppliers",
             "variants",
+            "catalogue",
+            "sku",
+            "catalogue_branches",
+            "my_products",
+            "product_requests",
             "orders",
             "order_lines",
             "deliveries",
             "stock",
+            "branch_stock",
+            "branch_history",
+            "proposals",
             "counts",
+            "movements",
             "customers",
             "sales",
             "receivables",
@@ -43,7 +52,21 @@ class RegisterQuery(s.Serializer):
     through_day = s.DateField(default=None)
 
     def validate(self, data):
-        if data["resource"] in ("stock", "order_lines") and not data["target"]:
+        if data["resource"] in (
+            "movements",
+            "catalogue",
+            "sku",
+            "catalogue_branches",
+            "my_products",
+            "product_requests",
+        ) and any(
+            data[key] is not None for key in ("target", "from_day", "through_day")
+        ):
+            raise s.ValidationError("Filter by search term and offset only.")
+        if (
+            data["resource"] in ("stock", "branch_stock", "order_lines")
+            and not data["target"]
+        ):
             raise s.ValidationError("Select a warehouse or order.")
         if data["resource"] == "statements" and (
             not data["from_day"]
@@ -65,6 +88,66 @@ class Register(NoStoreAPIView):
     )
     def post(self, request, organization_id):
         data = strict_validate(RegisterQuery, request.data)
+        if data["resource"] == "sku":
+            if data["offset"] or not data["search"]:
+                raise s.ValidationError("Enter one exact SKU.")
+            rows = json_call(
+                "SELECT platform.sku_match(%s,%s,%s,%s,%s)::text",
+                [
+                    *actor_arguments(request),
+                    organization_id,
+                    request_uuid(request),
+                    data["search"],
+                ],
+            )
+            return Response({"items": rows, "has_more": False})
+        if data["resource"] in {
+            "catalogue_branches",
+            "my_products",
+            "product_requests",
+        }:
+            rows = json_call(
+                "SELECT platform.catalogue_queue(%s,%s,%s,%s,%s,%s,%s)::text",
+                [
+                    *actor_arguments(request),
+                    organization_id,
+                    request_uuid(request),
+                    data["resource"],
+                    data["search"],
+                    data["offset"],
+                ],
+            )
+            return Response({"items": rows[:50], "has_more": len(rows) > 50})
+        if data["resource"] in {"branch_stock", "branch_history", "proposals"}:
+            rows = json_call(
+                "SELECT platform.branch_stock_read(%s,%s,%s,%s,%s,%s,%s,%s)::text",
+                [
+                    *actor_arguments(request),
+                    organization_id,
+                    request_uuid(request),
+                    data["resource"],
+                    data["target"],
+                    data["search"],
+                    data["offset"],
+                ],
+            )
+            return Response({"items": rows[:50], "has_more": len(rows) > 50})
+        reviews = {
+            "movements": "SELECT platform.stock_history(%s,%s,%s,%s,%s,%s)::text",
+            "catalogue": "SELECT platform.catalogue_review(%s,%s,%s,%s,%s,%s)::text",
+        }
+        if data["resource"] in reviews:
+            rows = json_call(
+                reviews[data["resource"]],
+                [
+                    *actor_arguments(request),
+                    organization_id,
+                    request_uuid(request),
+                    data["search"],
+                    data["offset"],
+                ],
+            )
+            return Response({"items": rows[:50], "has_more": len(rows) > 50})
         rows = json_call(
             "SELECT platform.operations_read(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)::text",
             [
@@ -82,6 +165,20 @@ class Register(NoStoreAPIView):
         if data["resource"] in {"order_lines", "permissions", "statements"}:
             return Response({"items": rows, "has_more": False})
         return Response({"items": rows[:50], "has_more": len(rows) > 50})
+
+
+class CatalogueEdit(catalog.PriceCreateSerializer):
+    variant_id = s.UUIDField()
+    product_version = s.IntegerField(min_value=1, max_value=9223372036854775806)
+    variant_version = s.IntegerField(min_value=1, max_value=9223372036854775806)
+    name = s.CharField(max_length=200)
+    variant = s.CharField(max_length=200)
+    reason = s.CharField(max_length=500)
+
+    def validate_selling_price(self, value):
+        if value <= 0:
+            raise s.ValidationError("Enter a positive retail price.")
+        return value
 
 
 class SupplierTerms(s.Serializer):
@@ -137,6 +234,25 @@ class StockSnapshot(s.Serializer):
 
 class Transfer(StockSnapshot, inventory.TransferSerializer):
     pass
+
+
+class BranchTransfer(Transfer):
+    balance_version = s.IntegerField(min_value=0, max_value=9223372036854775807)
+
+
+class ProposeCount(StockSnapshot):
+    warehouse_id = s.UUIDField()
+    lot_id = s.UUIDField()
+    counted = inventory.NonnegativeQuantityField()
+    balance_version = s.IntegerField(min_value=0, max_value=9223372036854775807)
+    reason = s.CharField(max_length=1000)
+
+
+class ReviewCount(s.Serializer):
+    proposal_id = s.UUIDField()
+    decision = s.ChoiceField(choices=["approve", "reject"])
+    unit_cost = inventory.UnitCostField(allow_null=True, default=None)
+    reason = s.CharField(max_length=1000)
 
 
 class Adjustment(StockSnapshot, inventory.AdjustmentSerializer):

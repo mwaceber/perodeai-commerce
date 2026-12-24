@@ -10,6 +10,7 @@ from hypothesis import strategies as st
 from rest_framework.exceptions import ValidationError
 
 from apps.integrity.transactions import (
+    CommercialUnavailable,
     classify_database_error,
     execute_command,
     sqlstate,
@@ -217,3 +218,56 @@ def test_retry_reuses_original_parameters():
         parameters,
         parameters,
     ]
+
+
+@pytest.mark.parametrize("elapsed", [12, 14.999, 16])
+def test_retries_share_execution_deadline(elapsed):
+    connection = MagicMock(in_atomic_block=False)
+    connection.get_autocommit.return_value = True
+    cursor = connection.cursor.return_value.__enter__.return_value
+    cursor.fetchone.return_value = ('{"replayed":false}',)
+    now = [0.0]
+    budgets = []
+    calls = []
+
+    def execute(statement, params=None):
+        if "set_config" in statement:
+            budgets.append(params[0])
+        if statement == "SELECT fixture()":
+            calls.append(statement)
+            if len(calls) == 1:
+                now[0] = elapsed
+                error = OperationalError("Temporary")
+                error.__cause__ = psycopg.errors.DeadlockDetected()
+                raise error
+
+    cursor.execute.side_effect = execute
+    with (
+        patch("apps.integrity.transactions.connections", {"default": connection}),
+        patch("apps.integrity.transactions.transaction.atomic"),
+        patch("apps.integrity.transactions.time.monotonic", side_effect=lambda: now[0]),
+        patch("apps.integrity.transactions.random.uniform", return_value=0.05),
+        patch(
+            "apps.integrity.transactions.time.sleep",
+            side_effect=lambda pause: now.__setitem__(0, now[0] + pause),
+        ) as sleep,
+    ):
+
+        def attempt():
+            return execute_command(
+                domain="sales",
+                action="complete",
+                request_id=uuid4(),
+                statement="SELECT fixture()",
+                parameters=[],
+            )
+
+        if elapsed >= 14.999:
+            with pytest.raises(CommercialUnavailable):
+                attempt()
+            sleep.assert_not_called()
+            assert len(calls) == 1 and budgets == ["15000ms"]
+        else:
+            assert attempt() == {"replayed": False}
+            assert len(calls) == 2
+            assert budgets[0] == "15000ms" and 2949 <= int(budgets[1][:-2]) <= 2950

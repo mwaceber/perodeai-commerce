@@ -5,6 +5,7 @@ from .management_views import (
     BranchesView,
     InvitationAcceptanceView,
     InvitationCancellationView,
+    InvitationPreviewView,
     InvitationsView,
     MembershipDetailView,
     MembersView,
@@ -16,6 +17,11 @@ from .management_views import (
 )
 
 urlpatterns = [
+    path(
+        "invitations/preview/",
+        InvitationPreviewView.as_view(),
+        name="employee-invitation-preview",
+    ),
     path(
         "onboard/",
         OnboardingView.as_view(),

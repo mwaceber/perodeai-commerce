@@ -11,6 +11,8 @@ dependencies = [
     "drf-spectacular>=0.28,<0.30",
     "gunicorn>=23,<27",
     "argon2-cffi>=25.1.0",
+    "pyotp>=2.9,<3",
+    "cryptography>=46",
 ]
 
 [dependency-groups]

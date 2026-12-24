@@ -1,4 +1,4 @@
-"""Owner workspace contracts. Each POST is one durable domain transaction."""
+"""Workspace contracts. Each POST is one durable domain transaction."""
 
 from decimal import Decimal
 from uuid import UUID
@@ -37,7 +37,14 @@ from apps.sales.serializers import (
 from apps.tenancy import onboarding
 from apps.tenancy.onboarding import actor_arguments, encode_payload, json_call
 
-from .operations import COMMANDS, Register
+from .operations import (
+    COMMANDS,
+    BranchTransfer,
+    CatalogueEdit,
+    ProposeCount,
+    Register,
+    ReviewCount,
+)
 
 
 class RetailProductSerializer(s.Serializer):
@@ -46,6 +53,38 @@ class RetailProductSerializer(s.Serializer):
     variant = s.CharField(max_length=200, default="Default")
     unit_code = s.ChoiceField(choices=UNIT_CODES, default="EA")
     price = s.DecimalField(max_digits=18, decimal_places=4, min_value=Decimal("0.0001"))
+
+
+class ProposeProduct(RetailProductSerializer):
+    branch_id = s.UUIDField()
+    acquisition_cost = UnitCostField()
+    supplier_code = s.RegexField(r"^[A-Z0-9][A-Z0-9_-]{0,79}$")
+    supplier_name = s.CharField(max_length=200, default=None, allow_null=True)
+    payment_term_days = s.IntegerField(
+        min_value=0, max_value=365, default=None, allow_null=True
+    )
+    expected_lead_days = s.IntegerField(
+        min_value=0, max_value=365, default=None, allow_null=True
+    )
+    warehouse_code = s.RegexField(r"^[A-Z0-9][A-Z0-9_-]{0,63}$")
+    warehouse_name = s.CharField(max_length=200, default=None, allow_null=True)
+
+    def validate(self, data):
+        new = data["supplier_name"] is not None
+        if any(
+            (data[field] is not None) != new
+            for field in ("expected_lead_days", "payment_term_days")
+        ):
+            raise s.ValidationError(
+                "Enter lead time and payment terms only for a new supplier."
+            )
+        return data
+
+
+class ReviewProduct(s.Serializer):
+    catalogue_request_id = s.UUIDField()
+    decision = s.ChoiceField(choices=["approve", "reject"])
+    reason = s.CharField(max_length=500)
 
 
 class RetailLineSerializer(s.Serializer):
@@ -102,6 +141,8 @@ class RetailOptionsSerializer(s.Serializer):
 
 
 class RetailOptions(NoStoreAPIView):
+    statement = "SELECT platform.retail_options(%s,%s,%s,%s,%s,%s)::text"
+
     @extend_schema(
         tags=["Retail"],
         parameters=[RetailOptionsSerializer],
@@ -110,7 +151,7 @@ class RetailOptions(NoStoreAPIView):
     def get(self, request, organization_id):
         query = strict_validate(RetailOptionsSerializer, request.query_params)
         result = json_call(
-            "SELECT platform.retail_options(%s,%s,%s,%s,%s,%s)::text",
+            self.statement,
             [
                 *actor_arguments(request),
                 organization_id,
@@ -136,6 +177,11 @@ class RetailLookupSerializer(s.Serializer):
         return data
 
 
+class ReceivingLookupSerializer(RetailLookupSerializer):
+    resource = s.ChoiceField(choices=["orders", "lines"])
+    offset = s.IntegerField(min_value=0, max_value=100000, default=0)
+
+
 class RetailLookup(NoStoreAPIView):
     """Keep customer names and references out of access log URLs."""
 
@@ -148,9 +194,17 @@ class RetailLookup(NoStoreAPIView):
         responses=OpenApiTypes.OBJECT,
     )
     def post(self, request, organization_id):
-        query = strict_validate(RetailLookupSerializer, request.data)
-        rows = json_call(
+        return self.lookup(
+            request,
+            organization_id,
+            RetailLookupSerializer,
             "SELECT platform.retail_lookup(%s,%s,%s,%s,%s,%s,%s,%s)::text",
+        )
+
+    def lookup(self, request, organization_id, contract, statement):
+        query = strict_validate(contract, request.data)
+        rows = json_call(
+            statement,
             [
                 *actor_arguments(request),
                 organization_id,
@@ -164,6 +218,22 @@ class RetailLookup(NoStoreAPIView):
         if query["resource"] == "lines":
             return Response({"items": rows, "has_more": False})
         return Response({"items": rows[:25], "has_more": len(rows) > 25})
+
+
+class ReceivingLookup(RetailLookup):
+    @extend_schema(
+        operation_id="retail_receiving_lookup",
+        tags=["Retail"],
+        request=ReceivingLookupSerializer,
+        responses=OpenApiTypes.OBJECT,
+    )
+    def post(self, request, organization_id):
+        return self.lookup(
+            request,
+            organization_id,
+            ReceivingLookupSerializer,
+            "SELECT platform.receiving_lookup(%s,%s,%s,%s,%s,%s,%s,%s)::text",
+        )
 
 
 class PayableQuerySerializer(s.Serializer):
@@ -229,6 +299,10 @@ class ConfirmedReview(s.Serializer):
         return value
 
 
+class BranchReceipt(ConfirmedReview, GoodsReceiptSerializer):
+    pass
+
+
 class ReviewedInvoiceSerializer(ConfirmedReview, SupplierInvoiceSerializer):
     pass
 
@@ -258,7 +332,105 @@ class CustomerInvoice(s.Serializer):
         return lines
 
 
+class PartialCheckoutSerializer(ConfirmedReview, CustomerInvoice):
+    payments = PaymentInputSerializer(many=True, min_length=1, max_length=20)
+
+    def validate_payments(self, payments):
+        references = [
+            (p["method"], p["external_reference"])
+            for p in payments
+            if p["external_reference"]
+        ]
+        if len(set(references)) != len(references):
+            raise ValidationError("Duplicate payment reference.")
+        return payments
+
+
+class CounterOptions(RetailOptions):
+    statement = "SELECT platform.counter_options(%s,%s,%s,%s,%s,%s)::text"
+
+
+class CounterCustomersQuery(s.Serializer):
+    resource = s.ChoiceField(choices=["customers"])
+    search = s.CharField(max_length=128, allow_blank=True)
+    offset = s.IntegerField(min_value=0, max_value=100000, default=0)
+
+
+class CounterCustomers(NoStoreAPIView):
+    parser_classes = [AccountingJSONParser]
+
+    @extend_schema(
+        operation_id="retail_counter_lookup",
+        tags=["Retail"],
+        request=CounterCustomersQuery,
+        responses=OpenApiTypes.OBJECT,
+    )
+    def post(self, request, organization_id):
+        query = strict_validate(CounterCustomersQuery, request.data)
+        rows = json_call(
+            "SELECT platform.counter_customers(%s,%s,%s,%s,%s,%s)::text",
+            [
+                *actor_arguments(request),
+                organization_id,
+                request_uuid(request),
+                query["search"],
+                query["offset"],
+            ],
+        )
+        return Response({"items": rows[:25], "has_more": len(rows) > 25})
+
+
+class CounterReceiptQuery(s.Serializer):
+    sale_id = s.UUIDField(default=None)
+    offset = s.IntegerField(min_value=0, max_value=100000, default=0)
+
+    def validate(self, data):
+        if data["sale_id"] and data["offset"]:
+            raise ValidationError("Look up a single receipt without an offset.")
+        return data
+
+
+class CounterReceipts(NoStoreAPIView):
+    @extend_schema(
+        tags=["Retail"], parameters=[CounterReceiptQuery], responses=OpenApiTypes.OBJECT
+    )
+    def get(self, request, organization_id):
+        query = strict_validate(CounterReceiptQuery, request.query_params)
+        rows = json_call(
+            "SELECT platform.counter_receipts(%s,%s,%s,%s,%s,%s)::text",
+            [
+                *actor_arguments(request),
+                organization_id,
+                request_uuid(request),
+                query["sale_id"],
+                query["offset"],
+            ],
+        )
+        return Response({"items": rows[:10], "has_more": len(rows) > 10})
+
+
+class CounterCheckout(PartialCheckoutSerializer):
+    customer_id = s.UUIDField(default=None, allow_null=True)
+
+
+class ReviewedCatalogueEdit(ConfirmedReview, CatalogueEdit):
+    pass
+
+
+class CounterInvoice(ConfirmedReview, CustomerInvoice):
+    pass
+
+
 class RetailResultSerializer(s.Serializer):
+    catalogue_request_id = s.UUIDField(required=False)
+    proposal_id = s.UUIDField(required=False)
+    destination_warehouse_id = s.UUIDField(required=False)
+    decision = s.ChoiceField(choices=["approve", "reject"], required=False)
+    reason = s.CharField(required=False)
+    balance_version = s.CharField(required=False)
+    expected_on_hand = s.CharField(required=False)
+    quantity = s.CharField(required=False)
+    counter = s.BooleanField(required=False)
     supplier_id = s.UUIDField(required=False)
     customer_id = s.UUIDField(required=False)
     revision = s.IntegerField(required=False)
@@ -303,7 +475,27 @@ def endpoint(action, serializer, *, operation=None, commercial=False):
         else "SELECT platform.retail_command(%s,%s,%s,%s,%s,%s,%s::jsonb)::text"
     )
 
-    if commercial:
+    if action in {"counter_resolve", "branch_receipt"}:
+        statement = (
+            "SELECT platform.receiving_command(%s,%s,%s,%s,%s,%s,%s::jsonb)::text"
+        )
+    elif action in {"propose_product", "review_product"}:
+        statement = (
+            "SELECT platform.product_request_command(%s,%s,%s,%s,%s,%s,%s::jsonb)::text"
+        )
+    elif action in {
+        "branch_transfer",
+        "propose_count",
+        "review_count",
+    }:
+        statement = (
+            "SELECT platform.branch_stock_command(%s,%s,%s,%s,%s,%s,%s::jsonb)::text"
+        )
+    elif action == "partial_checkout" or action.startswith("counter_"):
+        statement = "SELECT platform.reviewed_sale(%s,%s,%s,%s,%s,%s,%s::jsonb)::text"
+    elif action == "catalogue_edit":
+        statement = "SELECT platform.catalogue_edit(%s,%s,%s,%s,%s,%s,%s::jsonb)::text"
+    elif commercial:
         statement = "SELECT platform.operations_command(%s,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb)::text"
 
     class RetailView(NoStoreAPIView):
@@ -324,7 +516,7 @@ def endpoint(action, serializer, *, operation=None, commercial=False):
                 ),
             ],
             request=serializer
-            if action != "resolve"
+            if action not in {"resolve", "counter_resolve"}
             else {
                 "application/json": {"type": "object", "additionalProperties": False}
             },
@@ -373,18 +565,39 @@ def endpoint(action, serializer, *, operation=None, commercial=False):
                 onboarding.send_invitation(payload["email"], tokens, result)
                 result.pop("activation_required", None)
             return Response(
-                result, status=200 if result["replayed"] or action == "resolve" else 201
+                result,
+                status=200
+                if result["replayed"] or action in {"resolve", "counter_resolve"}
+                else 201,
             )
 
     return RetailView.as_view()
 
 
 urlpatterns = [
+    path("counter/options/", CounterOptions.as_view()),
+    path("counter/receiving/", ReceivingLookup.as_view()),
+    path("counter/supplier-receipts/", endpoint("branch_receipt", BranchReceipt)),
+    path("counter/lookup/", CounterCustomers.as_view()),
+    path("counter/receipts/", CounterReceipts.as_view()),
+    path("counter/checkout/", endpoint("counter_checkout", CounterCheckout)),
+    path(
+        "counter/operations/partial_checkout/",
+        endpoint("counter_partial_checkout", PartialCheckoutSerializer),
+    ),
+    path(
+        "counter/operations/customer_invoice/",
+        endpoint("counter_customer_invoice", CounterInvoice),
+    ),
+    path("counter/resolve/", endpoint("counter_resolve", ResolveSerializer)),
     path("payables/", PayableReview.as_view()),
     path("supplier-invoices/", endpoint("invoice", ReviewedInvoiceSerializer)),
     path("supplier-payments/", endpoint("supplier_payment", ReviewedPaymentSerializer)),
     path("supplier-credits/", endpoint("supplier_credit", ReviewedCreditSerializer)),
     path("options/", RetailOptions.as_view()),
+    path(
+        "operations/catalogue_edit/", endpoint("catalogue_edit", ReviewedCatalogueEdit)
+    ),
     path("products/", endpoint("product", RetailProductSerializer)),
     path("warehouses/", endpoint("warehouse", WarehouseCreateSerializer)),
     path("receipts/", endpoint("receipt", ReceiptSerializer)),
@@ -393,12 +606,30 @@ urlpatterns = [
         "supplier-receipts/",
         endpoint("receipt", GoodsReceiptSerializer, operation="supplier_receipt"),
     ),
+    path(
+        "operations/partial_checkout/",
+        endpoint("partial_checkout", PartialCheckoutSerializer),
+    ),
     path("checkout/", endpoint("checkout", RetailCheckoutSerializer)),
     path("resolve/", endpoint("resolve", ResolveSerializer)),
 ]
 
 
 urlpatterns.append(path("register/", Register.as_view()))
+for name, contract in {
+    "propose_product": ProposeProduct,
+    "review_product": ReviewProduct,
+    "branch_transfer": BranchTransfer,
+    "propose_count": ProposeCount,
+    "review_count": ReviewCount,
+}.items():
+    reviewed = type(
+        "Reviewed" + name.title().replace("_", "") + "Serializer",
+        (ConfirmedReview, contract),
+        {},
+    )
+    prefix = "" if name in {"review_count", "review_product"} else "counter/"
+    urlpatterns.append(path(f"{prefix}operations/{name}/", endpoint(name, reviewed)))
 for name, contract in {**COMMANDS, "customer_invoice": CustomerInvoice}.items():
     reviewed = type(
         "Reviewed" + name.title().replace("_", "") + "Serializer",

@@ -1,7 +1,7 @@
 from uuid import UUID
 
 from django.contrib.auth.backends import BaseBackend
-from django.contrib.auth.hashers import check_password
+from django.contrib.auth.hashers import check_password, make_password
 
 from . import repository
 from .security import (
@@ -42,12 +42,22 @@ class PerodeAIAuthenticationBackend(BaseBackend):
 
         encoded = user.password if user is not None else dummy_password_hash()
 
+        upgraded = True
+
+        def upgrade(raw):
+            nonlocal upgraded
+            replacement = make_password(raw)
+            upgraded = repository.upgrade_password_hash(user, replacement)
+            if upgraded:
+                user.password = replacement
+
         password_matches = check_password(
             password,
             encoded,
+            setter=upgrade if user is not None else None,
         )
 
-        if user is None or not password_matches:
+        if user is None or not password_matches or not upgraded:
             return None
 
         return user

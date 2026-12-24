@@ -1,4 +1,5 @@
 import os
+import time
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from threading import Barrier
@@ -542,7 +543,10 @@ def test_checkout_rolls_back_when_outbox_fails():
     assert_integrity(f)
 
 
-def test_worker_expires_bound_reservation():
+@pytest.mark.parametrize(
+    "overlap", [False, True], ids=["sequential", "checkout-waiting"]
+)
+def test_worker_expires_bound_reservation(overlap):
     f = prepare(quantity=10)
 
     reserved = inventory_command(
@@ -583,28 +587,63 @@ def test_worker_expires_bound_reservation():
             [f["org"], reservation],
         )
 
-        # The worker can process overdue reservations
-        # from other fixture organizations first.
+        client = concurrent_clients(f["owner"])[0]
 
-        for _ in range(200):
-            worker.execute("SELECT operations.expire_reservation_one()")
+        def pay():
+            try:
+                return complete(
+                    f, sale, [{"method": "cash", "amount": "150000.00"}], client=client
+                ).status_code
+            finally:
+                connections.close_all()
 
-            status = admin.execute(
+        # Drain other due fixtures as well. Keep the worker transaction open
+        # until PostgreSQL confirms that checkout is waiting on this worker.
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with worker.transaction():
+                for _ in range(200):
+                    outcome = worker.execute(
+                        "SELECT operations.expire_reservation_one()"
+                    ).fetchone()[0]
+                    if outcome == "idle":
+                        break
+                    assert outcome == "expired"
+                else:
+                    pytest.fail("Expiry queue did not drain")
+
+                if overlap:
+                    checkout = pool.submit(pay)
+                    deadline = time.monotonic() + 5
+                    while not admin.execute(
+                        """
+                        SELECT EXISTS (
+                            SELECT FROM pg_stat_activity
+                            WHERE datname = current_database()
+                              AND usename = 'perodeai_app'
+                              AND %s = ANY(pg_blocking_pids(pid))
+                        )
+                        """,
+                        [worker.info.backend_pid],
+                    ).fetchone()[0]:
+                        if checkout.done() or time.monotonic() >= deadline:
+                            pytest.fail(
+                                "Checkout did not wait for the expiry transaction"
+                            )
+                        time.sleep(0.01)
+
+            if overlap:
+                assert checkout.result(timeout=10) == 409
+
+        assert (
+            admin.execute(
                 """
-                SELECT status
-
-                FROM commerce_inventory.reservations
-
-                WHERE organization_id = %s::UUID
-                  AND id = %s::UUID
+                SELECT status FROM commerce_inventory.reservations
+                WHERE organization_id = %s::UUID AND id = %s::UUID
                 """,
                 [f["org"], reservation],
             ).fetchone()[0]
-
-            if status == "expired":
-                break
-
-        assert status == "expired"
+            == "expired"
+        )
 
         binding = admin.execute(
             """
@@ -627,7 +666,8 @@ def test_worker_expires_bound_reservation():
     assert Decimal(current["available"]) == 10
 
     assert complete(f, sale).status_code == 409
-
+    assert read(f, "payments", sale) == []
+    assert read(f, "transactions")[0]["status"] == "confirmed"
     assert_integrity(f)
 
 

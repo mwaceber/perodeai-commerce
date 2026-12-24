@@ -5,6 +5,7 @@ from uuid import uuid4
 
 import pytest
 
+from tests.integration import test_inventory as inventory
 from tests.integration import test_procurement as procurement
 from tests.integration import test_sales as sales
 from tests.integration.test_business_management import (
@@ -56,6 +57,14 @@ def test_catalogue_replay_conflict_and_scope():
         == 409
     )
     assert command(owner, base, "products/", PRODUCT).status_code == 409
+    lookup = {"resource": "sku", "search": "tea"}
+    (item,) = write(owner, base + "register/", lookup).json()["items"]
+    assert item["id"] == submit(owner).json()["variant_id"]
+    assert item["status"] == item["product_status"] == "active"
+    assert (
+        write(owner, base + "register/", lookup | {"search": "TE"}).json()["items"]
+        == []
+    )
     other, _, email = create_actor()
     assert submit(other).status_code == 403
     assert other.get(base + "options/").status_code == 403
@@ -69,6 +78,7 @@ def test_catalogue_replay_conflict_and_scope():
     _, token = invite_existing(owner, org, email, role="staff")
     assert accept_invitation(other, token).status_code == 201
     assert submit(other).status_code == 403
+    assert write(other, base + "register/", lookup).status_code == 403
     with database_connection("perodeai_admin") as db:
         assert db.execute(
             "SELECT count(*) FROM commerce_catalog.products WHERE organization_id=%s",
@@ -551,4 +561,117 @@ def test_recoverable_after_payment_requires_documented_return_credit():
     assert Decimal(result["outstanding"]) == 0
     assert len(result["entries"]) == 2
     assert result["items"][0]["status"] == "supplier_credit_due"
+    procurement.assert_integrity(f)
+
+
+def test_manager_can_only_receive_open_assigned_orders_and_recover_while_assigned():
+    f = procurement.prepare()
+    org, owner = f["org"], f["owner"]
+    base = endpoint(org) + "counter/"
+    branches = f"/api/v1/organizations/{org}/branches/"
+    assigned = owner.get(branches).json()[0]["id"]
+    other = write(owner, branches, {"name": "Secondary", "code": "SECOND"}).json()["id"]
+    restricted = inventory.create_warehouse(owner, org, branch_id=other, code="SECOND")
+    order = procurement.placed_order(f, 5)
+    hidden = procurement.placed_order(f | {"warehouse": restricted}, 7)
+    procurement.create_order(f)
+
+    def member(role):
+        user, _, email = create_actor()
+        _, token = invite_existing(
+            owner, org, email, role=role, scope="assigned", branch_ids=[assigned]
+        )
+        assert accept_invitation(user, token).status_code == 201
+        return user, email
+
+    manager, email = member("manager")
+    cashier, _ = member("staff")
+
+    def lookup(resource, client=manager, **query):
+        return write(client, base + "receiving/", {"resource": resource, **query})
+
+    assert lookup("orders", cashier).status_code == 403
+    assert lookup("customers").status_code == 400
+    assert [r["id"] for r in lookup("orders").json()["items"]] == [order]
+    assert lookup("orders", search=hidden).json()["items"] == []
+    assert lookup("lines", purchase_order_id=hidden).status_code == 403
+    details = {"purchase_order_id": order}
+    (line,) = lookup("lines", **details).json()["items"]
+    assert Decimal(line["remaining"]) == 5 and Decimal(line["unit_cost"]) == 12000
+    delivery = procurement.receipt_payload(
+        f,
+        order,
+        2,
+        expenses=[
+            {
+                "expense_type": "freight",
+                "amount": "500",
+                "charged_by_supplier": False,
+                "description": "Handling",
+            }
+        ],
+    ) | {"confirmed": True}
+    key = str(uuid4())
+
+    def receive(client):
+        return command(client, base, "supplier-receipts/", delivery, key)
+
+    assert receive(cashier).status_code == 403
+    assert (
+        command(
+            manager, base, "supplier-receipts/", delivery | {"confirmed": False}
+        ).status_code
+        == 400
+    )
+    assert (
+        command(
+            manager,
+            base,
+            "supplier-receipts/",
+            delivery | {"purchase_order_id": hidden},
+        ).status_code
+        == 403
+    )
+    assert sorted(compete(manager, [receive, receive])) == [200, 201]
+    outcome = command(manager, base, "resolve/", {}, key).json()
+    assert outcome == receive(manager).json()
+    assert outcome["warehouse_id"] == str(f["warehouse"]) and outcome["receipt_id"]
+    assert Decimal(inventory.balance(f, private=True)["inventory_value"]) == 24500
+    assert Decimal(lookup("lines", **details).json()["items"][0]["remaining"]) == 3
+    assert command(manager, base, "supplier-receipts/", delivery).status_code == 409
+    assert (
+        command(
+            manager,
+            base,
+            "supplier-receipts/",
+            delivery | {"delivery_reference": "changed"},
+            key,
+        ).status_code
+        == 409
+    )
+    members = write(owner, endpoint(org) + "register/", {"resource": "members"}).json()[
+        "items"
+    ]
+    row = next(r for r in members if r["email"] == email)
+    assert (
+        command(
+            owner,
+            endpoint(org),
+            "operations/member_edit/",
+            {
+                "confirmed": True,
+                "principal_id": row["principal_id"],
+                "updated_at": row["updated_at"],
+                "role_code": "manager",
+                "status": "active",
+                "branch_scope": "assigned",
+                "branch_ids": [other],
+            },
+        ).status_code
+        == 201
+    )
+    assert lookup("lines", **details).status_code == 403
+    assert receive(manager).status_code == 403
+    assert command(manager, base, "resolve/", {}, key).status_code == 403
+    assert [r["id"] for r in lookup("orders").json()["items"]] == [hidden]
     procurement.assert_integrity(f)

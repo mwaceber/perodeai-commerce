@@ -66,6 +66,7 @@ jobs:
 
       - name: Check browser scripts and container asset inventory
         run: |
+          python3 scripts/ci/browser_budget.py
           for asset in backend/apps/portal/public/*.js; do
             node --check "$asset"
             grep -Fxq "!${asset#backend/}" backend/.dockerignore
@@ -75,13 +76,14 @@ jobs:
         run: |
           docker build --tag perodeai-backend:ci backend
           export DJANGO_SECRET_KEY="$(openssl rand -hex 64)"
+          export DJANGO_FACTOR_KEY="$(openssl rand -base64 32 | tr '+/' '-_')"
           export DB_PASSWORD="$(openssl rand -hex 32)"
           export EMAIL_HOST_PASSWORD="$(openssl rand -hex 32)"
-          for value in "$DJANGO_SECRET_KEY" "$DB_PASSWORD" "$EMAIL_HOST_PASSWORD"; do
+          for value in "$DJANGO_SECRET_KEY" "$DJANGO_FACTOR_KEY" "$DB_PASSWORD" "$EMAIL_HOST_PASSWORD"; do
             echo "::add-mask::$value"
           done
           docker run --rm --network none --read-only --tmpfs /tmp:size=16m \
-            -e DJANGO_SECRET_KEY -e DJANGO_ALLOWED_HOSTS=smoke.invalid \
+            -e DJANGO_SECRET_KEY -e DJANGO_FACTOR_KEY -e DJANGO_ALLOWED_HOSTS=smoke.invalid \
             -e DB_NAME=smoke -e DB_HOST=db.invalid -e DB_PASSWORD \
             -e DB_SSLROOTCERT=/etc/ssl/certs/ca-certificates.crt \
             -e EMAIL_HOST=smtp.invalid -e EMAIL_HOST_USER=smoke -e EMAIL_HOST_PASSWORD \
@@ -166,6 +168,15 @@ jobs:
             --file=- \
             < backend/tests/sql/ci_accounts.sql
 
+      - name: Require Chrome and ChromeDriver for the browser journeys
+        run: |
+          chrome="$(command -v google-chrome)"
+          driver="$(command -v chromedriver)"
+          "$chrome" --version
+          "$driver" --version
+          echo "TEST_CHROME=$chrome" >> "$GITHUB_ENV"
+          echo "TEST_CHROMEDRIVER=$driver" >> "$GITHUB_ENV"
+
       - name: Execute backend test suite
         working-directory: backend
 
@@ -185,10 +196,28 @@ jobs:
           uv run --locked \
             --env-file .env.runtime \
             python -m pytest \
+            --junitxml=/tmp/perodeai-tests.xml \
             --cov=apps \
             --cov=config \
             --cov-report=term-missing \
             -v
+
+      - name: Reject skipped release tests
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          if ET.parse("/tmp/perodeai-tests.xml").find(".//skipped") is not None:
+              raise SystemExit("Skipped release tests")
+          PY
+
+      - name: Verify the browser matrix on the isolated CI database
+        working-directory: backend
+        env:
+          PERODEAI_BROWSER_FIXTURE: fresh-docker-16
+        run: |
+          npm ci --prefix browser --ignore-scripts --no-fund --no-audit
+          node browser/node_modules/playwright/cli.js install --with-deps --only-shell chromium firefox webkit
+          uv run --locked --env-file .env.runtime python -m browser.verify
 
       - name: Verify final commercial and journal integrity
         run: |

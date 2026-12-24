@@ -12,6 +12,7 @@ from rest_framework.response import Response
 
 from apps.accounts.serializers import ErrorSerializer
 from apps.accounts.views import NoStoreAPIView
+from apps.integrity.transactions import strict_validate
 
 from . import administration, onboarding
 from . import management_serializers as serializers
@@ -59,7 +60,7 @@ class OnboardingView(ManagementView):
                 }
             ) from exc
 
-        payload = validated(
+        payload = strict_validate(
             serializers.OnboardingSerializer,
             request.data,
         )
@@ -225,6 +226,27 @@ class InvitationsView(AdministrativeListView):
         return Response(result, status=201)
 
 
+class InvitationPreviewView(ManagementView):
+    @extend_schema(
+        operation_id="employee_invitation_preview",
+        tags=["Invitations"],
+        request=serializers.InvitationAcceptanceSerializer,
+        responses={
+            200: serializers.InvitationPreviewSerializer,
+            400: ErrorSerializer,
+            403: ErrorSerializer,
+            429: ErrorSerializer,
+        },
+    )
+    def post(self, request):
+        payload = strict_validate(
+            serializers.InvitationAcceptanceSerializer, request.data
+        )
+        return Response(
+            onboarding.preview_employee_invitation(request, payload["token"])
+        )
+
+
 class InvitationAcceptanceView(ManagementView):
     @extend_schema(
         operation_id="employee_invitation_accept",
@@ -239,7 +261,7 @@ class InvitationAcceptanceView(ManagementView):
         },
     )
     def post(self, request):
-        payload = validated(
+        payload = strict_validate(
             serializers.InvitationAcceptanceSerializer,
             request.data,
         )
