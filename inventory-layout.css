@@ -1,0 +1,29 @@
+/* Explicit inventory grid: every product occupies an equally wide slot.
+   #items also covers stale demo scripts without altering the original app. */
+#inventory-results, #items {width:100%;min-width:0;max-width:100%}
+#inventory-results > .products, #items > .products {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;
+  justify-items:stretch;gap:.8rem;margin:1rem 0;padding:0;border:0;width:100%;
+  min-width:0;box-sizing:border-box;grid-auto-flow:row;
+}
+#inventory-results > .products > article, #items > .products > article {
+  width:100%;min-width:0;max-width:100%;box-sizing:border-box;
+  grid-column:auto;align-self:stretch;justify-self:stretch;
+}
+@media(max-width:800px){
+  #inventory-results > .products, #items > .products {
+    grid-template-columns:minmax(0,1fr);gap:.55rem;
+  }
+  #inventory-results > .products > article, #items > .products > article {
+    grid-column:1/-1;width:100%;padding:.8rem;gap:.55rem;align-content:center;
+  }
+  #inventory-results .inventory-card, #items .inventory-card {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+  }
+  #inventory-results .inventory-details, #items .inventory-details { min-width:0; }
+  #inventory-results .inventory-count, #items .inventory-count { text-align:right;justify-items:end;min-width:66px;}
+}
+@media(max-width:360px){
+  #inventory-results > .products > article, #items > .products > article {padding:.7rem}
+  #inventory-results .inventory-count, #items .inventory-count {min-width:60px}
+}
